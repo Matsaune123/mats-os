@@ -15,3 +15,4 @@ hex = "0.4"
 actix = "0.13"
 uuid = { version = "1", features = ["v4"] }
 regex = "1"
+pulldown-cmark = "0.10"

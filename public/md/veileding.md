@@ -1,4 +1,4 @@
-# Brukerveiledning for skolens PC-er #
+# Brukerveiledning for skolens PC-er
 
 
 Denne veiledningen viser hvordan du kommer i gang med PC-en din på skolen. Les den nøye før du starter.

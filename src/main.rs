@@ -346,6 +346,28 @@ async fn get_posts(data: web::Data<AppState>) -> impl Responder {
     }
 }
 
+#[get("/md/{filename}")]
+async fn serve_markdown(path: web::Path<String>) -> impl Responder {
+    let filename = path.into_inner();
+
+    // Enkel sikkerhetssjekk for å hindre directory traversal (f.eks. ../../../etc/passwd)
+    if filename.contains("..") || filename.contains('/') || filename.contains('\\') {
+        return HttpResponse::BadRequest().body("Ugyldig filnavn");
+    }
+
+    let file_path = format!("public/md/{}", filename);
+
+    match fs::read_to_string(&file_path).await {
+        Ok(content) => {
+            // Her kan du senere legge til markdown-parsing hvis ønskelig
+            HttpResponse::Ok()
+                .content_type("text/markdown; charset=utf-8")
+                .body(content)
+        }
+        Err(_) => HttpResponse::NotFound().body("Filen ble ikke funnet"),
+    }
+}
+
 async fn ws_index(
     req: HttpRequest,
     stream: web::Payload,
@@ -546,6 +568,7 @@ async fn main() -> std::io::Result<()> {
         .service(checksession)
         .service(newpost)
         .service(get_posts)
+        .service(serve_markdown)
 
         .service(loading_game::get_state)
         .service(loading_game::rotate)

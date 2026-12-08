@@ -339,6 +339,35 @@ h2.section-title {
 .info-line .value {
     color: #ffffff;
 }
+
+/* Pris-infoboks for terminal-stil */
+.info-box {
+    background-color: rgba(0, 255, 102, 0.1);
+    border: 1px dashed var(--primary-color);
+    padding: 20px;
+    margin: 25px 0;
+    border-radius: 4px;
+    color: var(--primary-color);
+}
+
+.info-box h4 {
+    margin: 0 0 10px 0;
+    color: var(--primary-color);
+    text-transform: uppercase;
+    font-size: 1em;
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--primary-color);
+    display: inline-block;
+    padding-bottom: 2px;
+}
+
+.price-highlight {
+    font-weight: bold;
+    font-size: 1.2em;
+    color: #ffffff; /* Hvit farge for å poppe mot den grønne */
+    text-shadow: 0 0 5px var(--primary-color);
+}
+
 .loading-bar-outer {
     width: 100%;
     height: 40px;

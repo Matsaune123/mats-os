@@ -350,7 +350,6 @@ async fn get_posts(data: web::Data<AppState>) -> impl Responder {
 async fn serve_markdown(path: web::Path<String>) -> impl Responder {
     let filename = path.into_inner();
 
-    // Enkel sikkerhetssjekk for å hindre directory traversal (f.eks. ../../../etc/passwd)
     if filename.contains("..") || filename.contains('/') || filename.contains('\\') {
         return HttpResponse::BadRequest().body("Ugyldig filnavn");
     }
@@ -359,10 +358,24 @@ async fn serve_markdown(path: web::Path<String>) -> impl Responder {
 
     match fs::read_to_string(&file_path).await {
         Ok(content) => {
-            // Her kan du senere legge til markdown-parsing hvis ønskelig
+            // Konfigurer markdown-opsjoner
+            let mut options = pulldown_cmark::Options::empty();
+            options.insert(pulldown_cmark::Options::ENABLE_TABLES);
+            options.insert(pulldown_cmark::Options::ENABLE_FOOTNOTES);
+            options.insert(pulldown_cmark::Options::ENABLE_STRIKETHROUGH);
+            options.insert(pulldown_cmark::Options::ENABLE_TASKLISTS);
+            options.insert(pulldown_cmark::Options::ENABLE_SMART_PUNCTUATION);
+
+            let parser = pulldown_cmark::Parser::new_ext(&content, options);
+            let mut html_output = String::new();
+            pulldown_cmark::html::push_html(&mut html_output, parser);
+
             HttpResponse::Ok()
-                .content_type("text/markdown; charset=utf-8")
-                .body(content)
+                .content_type("text/html; charset=utf-8")
+                .body(format!(
+                    "<!DOCTYPE html><html lang=\"no\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>{}</title><style>body{{font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #333; background: #fdfdfd;}} h1, h2, h3 {{ color: #111; margin-top: 1.5em; }} pre {{ background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto; border: 1px solid #ddd; }} code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; font-size: 0.9em; }} blockquote {{ border-left: 4px solid #ccc; margin: 0; padding-left: 16px; color: #666; font-style: italic; }} img {{ max-width: 100%; }} table {{ border-collapse: collapse; width: 100%; margin: 20px 0; }} th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }} th {{ background-color: #f8f8f8; }}</style></head><body>{}</body></html>",
+                    filename, html_output
+                ))
         }
         Err(_) => HttpResponse::NotFound().body("Filen ble ikke funnet"),
     }

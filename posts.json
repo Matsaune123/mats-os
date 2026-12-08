@@ -33,5 +33,12 @@
     "date": "2026-05-18",
     "timestamp": "[2026-05-18 18:05:12]",
     "content": "Brukte tre timer i går på å dekode en såkalt \"Difficulty 5\" Mystery Cache som viste seg å bare være dårlig laget av en eier som ikke kan grunnleggende logikk. Når det eneste krypteringen består av er en ROT13-shift, fortjener du ikke å bruke D5-ratinget ditt.\n\nFant driten til slutt, men logg-notatet mitt ble mer sardonisk enn vanlig."
+  },
+  {
+    "id": 6,
+    "title": "🦀 Kvifor eg likar Rust på backend",
+    "date": "8. desember 2026",
+    "timestamp": "1796736366",
+    "content": "Mange spør kvifor eg brukar Rust på backend. Svaret er eigentleg ganske enkelt: eg likar at ting fungerer.\n\nRust hjelper meg med å finne feil medan eg kompilierer i staden for når brukarar oppdagar dei. Dette gjer det enklare å lage robuste tenester som kan køyre lenge utan problem.\n\nI dei siste prosjekta mine har eg jobba med Actix-web og eksperimentert med klient/server-arkitektur. Eg føretrekk at klienten gjer mest mogleg arbeid, medan serveren kontrollerer at alt er gyldig.\n\nNår eg gjer endringar testar eg at serveren framleis startar, at API-et svarer korrekt og at eksisterande funksjonar framleis fungerer. Det er enkel regresjonskontroll, men viktig.\n\nRust er ikkje magi, men kombinasjonen av god feilhåndtering, tydeleg kode og raske binærfiler gjer det til eit veldig interessant språk å jobbe med.\n\n🦀 Status: Serveren har framleis grønt lys."
   }
 ]

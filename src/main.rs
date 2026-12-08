@@ -307,7 +307,7 @@ async fn newpost(
             id: posts.len() + 1,
             title: escape_html(&post.title),
             date: escape_html(&post.date),
-            timestamp: escape_html(&post.timestamp),
+            timestamp: post.timestamp.to_string(),
             content: escape_html(&post.content),
         };
 

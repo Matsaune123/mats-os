@@ -27,10 +27,11 @@ mats-os/
 ├── render.yaml                        # Render deployment configuration
 ├── rustup-init.exe                    # Rust toolchain installer for Windows
 ├── src/
-│   └── main.rs                        # Rust web server and application entry point
+│   ├── main.rs                        # Rust web server and application entry point
+│   └── loading_game.rs                # Logic for the loading game system
 └── public/                            # Static website files served to visitors
     ├── 4_på_rad_spill.html            # Connect Four game
-    ├── adminpanel.html                # Admin dashboard
+    ├── adminpanel.html                # Admin dashboard (WRITE_ACCESS)
     ├── bestilling.html                # Booking/order page
     ├── blogg.html                     # Blog page
     ├── index.html                     # Home page
@@ -80,12 +81,14 @@ mats-os/
 - **Language**: Rust
 - **Framework**: Actix-web
 - **Runtime**: Tokio (async)
-- **WebSocket**: Actix-web-actors
+- **WebSocket**: Actix-web-actors (Real-time multiplayer)
+- **Markdown**: pulldown-cmark (Server-side rendering)
 - **Additional**:
   - Serde/JSON (serialization)
   - UUID generation
   - Regex support
-  - Hex encoding
+  - Hex encoding (Session management)
+  - Rand (RNG features)
 
 ### Frontend
 - **HTML5** - Semantic markup
@@ -102,22 +105,23 @@ mats-os/
 
 ## 📝 How to Add Blog Posts
 
-Blog posts are stored in `posts.json`. To add a new post:
+The recommended way to add posts is via the built-in **Admin Panel**:
 
-1. Open `posts.json`
-2. Add a new object to the posts array:
+1. Log in via `login.html` using your admin credentials.
+2. Navigate to `adminpanel.html`.
+3. Fill out the title, date, and content.
+4. Click **PUBLISER**. The server handles HTML escaping and saves it securely to `posts.json`.
 
+Alternatively, for manual edits in `posts.json`:
 ```json
 {
-  "id": 4,
-  "title": "Your Post Title",
-  "date": "2026-06-17",
-  "timestamp": "[2026-06-17 HH:MM:SS]",
-  "content": "Your full post content here...\n\nMultiple paragraphs separated by \\n"
+  "id": 1,
+  "title": "Title",
+  "date": "2024-01-01",
+  "timestamp": "1736734272",
+  "content": "Content..."
 }
 ```
-
-3. Save the file — posts automatically load on the blog page!
 
 ## 🎨 Design Features
 
@@ -191,8 +195,9 @@ export PORT=3000
 
 ## 🔮 Future Improvements
 
+- [x] Admin panel features (Create/Delete posts)
+- [x] Markdown support for documentation
 - [ ] Database integration (PostgreSQL/MongoDB)
-- [ ] Enhanced admin panel features
 - [ ] Blog search and filtering functionality
 - [ ] Blog categories and tags
 - [ ] Custom 404 page

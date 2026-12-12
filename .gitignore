@@ -1,4 +1,6 @@
 target/
+node_modules/
+/rustup-init.exe
 *.rlib
 *.rmeta
 *.d

@@ -10,7 +10,7 @@ Visit the site at: **[mats-os.onrender.com](https://mats-os.onrender.com/)**
 
 ## 📂 Complete Project Structure
 
-This tree lists the project’s application files and root-level configuration files currently tracked in the repository. `node_modules/` is also tracked; it contains installed third-party npm dependencies and is intentionally represented as a dependency directory rather than expanded into every vendor file.
+This tree lists the project’s application files and root-level configuration files currently tracked in the repository.
 
 ```
 mats-os/
@@ -21,11 +21,8 @@ mats-os/
 ├── LICENSE                            # Project license
 ├── README.md                          # Project documentation
 ├── mats-os-main.code-workspace        # VS Code workspace configuration
-├── node_modules/                      # Installed npm dependencies (third-party packages)
-├── package-lock.json                  # Locked npm dependency versions
 ├── posts.json                         # Blog posts data
 ├── render.yaml                        # Render deployment configuration
-├── rustup-init.exe                    # Rust toolchain installer for Windows
 ├── src/
 │   ├── main.rs                        # Rust web server and application entry point
 │   └── loading_game.rs                # Logic for the loading game system
@@ -53,8 +50,6 @@ mats-os/
     ├── spill_input.html               # Input inversion game
     ├── spillhub.html                  # Games hub
     ├── stigespill.html                # Stairs game
-    ├── content/
-    │   └── Bilde_solstua.jpg          # Solstua image asset
     ├── css/
     │   └── style.css                  # Main stylesheet
     └── js/
@@ -62,7 +57,7 @@ mats-os/
         └── script.js                  # Main frontend JavaScript
 ```
 
-> `target/` is a Rust build output directory and is not present in the tracked project tree. The repository currently tracks `node_modules/`; the tree above identifies it, but does not reproduce the full third-party dependency subtree.
+> `target/` is a Rust build output directory and is not present in the tracked project tree.
 
 ## 🖥️ Pages
 

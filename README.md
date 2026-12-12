@@ -118,6 +118,62 @@ Noen sentrale endepunkter:
 | `/md/{filename}` | `GET` | Leser Markdown fra `public/md/` |
 | `/ws/` | `WebSocket` | Sanntids-/spillkommunikasjon |
 
+## MATS-OS 2.0 browser desktop
+
+The existing `index.html` remains the site entry point. The desktop is not initialized until **Launch MATS-OS 2.0** is clicked; **Exit** closes its windows and returns to the still-loaded landing page. The desktop is a client-side environment and does not provide shell access to the Ubuntu server.
+
+The vanilla JavaScript engine and its scoped styles live in `public/js/mats-os-v2.js` and `public/css/mats-os-v2.css`. Built-in applications are Settings, File Explorer, Calculator, System Monitor and Developer Console. Virtual files are stored in the browser using IndexedDB when available (with browser storage fallback); they are not server filesystem files. The monitor probes the existing `/api/checksession` endpoint. Server uptime and resource metrics are marked unavailable because the current Rust API does not expose them. The existing Actix routes and other website pages are unchanged.
+
+### Public `MatsOS` API
+
+The API is exposed as `window.MatsOS` when the landing page loads. Operations that create desktop windows or notifications require an active desktop session.
+
+```js
+MatsOS.window.open("calculator");             // launch/focus an application
+MatsOS.window.close("calculator-1");          // close by instance ID (or app ID)
+MatsOS.window.minimize("calculator-1");
+MatsOS.window.maximize("calculator-1");
+MatsOS.window.restore("calculator-1");
+MatsOS.window.focus("calculator-1");
+
+MatsOS.apps.register({                         // register an application
+  id: "example", name: "Example", icon: "E", version: "1.0.0",
+  description: "Example application",
+  window: { width: 520, height: 360, minWidth: 300, minHeight: 220 },
+  permissions: [],
+  entrypoint: ({ MatsOS, instanceId, signal, notify }) => document.createElement("section")
+});
+MatsOS.apps.launch("calculator");
+MatsOS.apps.close("calculator");               // closes every instance
+MatsOS.apps.getRunning();                      // running instance summaries
+MatsOS.apps.getInfo("calculator");             // metadata or null
+
+const noticeId = MatsOS.notifications.create({
+  title: "System", message: "Ready", type: "success", duration: 5000
+});
+MatsOS.notifications.dismiss(noticeId);
+MatsOS.notifications.clear();
+MatsOS.notifications.getAll();
+
+MatsOS.storage.get("layout", {});              // values are JSON-serialized
+MatsOS.storage.set("layout", { sidebar: true });
+MatsOS.storage.remove("layout");
+MatsOS.storage.clear();                        // clears MATS-OS preference keys only
+
+const token = MatsOS.events.subscribe("app:launched", event => console.log(event));
+MatsOS.events.emit("settings:updated", { key: "theme" });
+MatsOS.events.unsubscribe(token);              // or unsubscribe(eventName, listener)
+
+MatsOS.theme.getCurrent();
+MatsOS.theme.set("dark");                      // "dark" or "light"
+MatsOS.theme.getAvailable();
+MatsOS.system.getVersion();
+MatsOS.system.getStatus();                     // session, backend and storage status
+MatsOS.system.getCapabilities();               // browser and existing backend capabilities
+```
+
+`entrypoint` must return a DOM `Node` and receives the shared API, instance ID, an abort signal, and a notification helper. App metadata includes the required unique `id`, `name`, `icon`, `version`, `description`, `window` dimensions, `entrypoint` and optional `category`, `permissions` and `multiple`; set `multiple: true` to allow multiple instances. Registered permissions are descriptive and do not grant backend access. The current backend exposes only its existing APIs; MATS-OS does not add privileged routes or arbitrary command execution.
+
 ## Blogg
 
 Blogginnlegg lagres i `posts.json`. Nye innlegg kan opprettes gjennom administrasjonspanelet når adminbruker er konfigurert.

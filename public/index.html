@@ -8,6 +8,7 @@
     <meta name="author" content="Mats Vigestad Aune">
     <title>MATS-OS // Starthjem</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/mats-os-v2.css">
 </head>
 <body>
 
@@ -25,6 +26,25 @@
         <div id="navLinks" style="margin-bottom: 20px; display: flex; gap: 10px;"></div>
 
         <h1>MATS-OS</h1>
+
+        <section class="os2-launch-card" aria-labelledby="os2-launch-title">
+            <div class="os2-preview" aria-hidden="true">
+                <div class="os2-preview-bar"><span></span><span></span><span></span></div>
+                <div class="os2-preview-sidebar"></div>
+                <div class="os2-preview-window">
+                    <div class="os2-preview-window-bar"></div>
+                    <div class="os2-preview-lines"><i></i><i></i><i></i></div>
+                </div>
+                <div class="os2-preview-taskbar"><b>M</b><i></i><i></i><i></i></div>
+            </div>
+            <div class="os2-launch-copy">
+                <p class="os2-eyebrow">MATS-OS 2.0 / BROWSER DESKTOP</p>
+                <h2 id="os2-launch-title">Your workspace, inside the browser.</h2>
+                <p>Launch a separate desktop session with windows, built-in apps and saved preferences. Your existing pages remain available below.</p>
+                <button id="os2-launch" type="button">Launch MATS-OS 2.0 <span aria-hidden="true">↗</span></button>
+                <p class="os2-launch-note">Starts only when you choose. No server access beyond the existing site APIs.</p>
+            </div>
+        </section>
 
         <h2 class="section-title">SYSTEM_SUBPAGES (Delsider på denne serveren)</h2>
         <div class="subpages-grid" id="subpagesContainer"></div>
@@ -230,7 +250,7 @@ title.addEventListener('touchend', cancelHold);
 
         });
 </script>
-
+<script src="js/mats-os-v2.js"></script>
 </body>
 </html>
 

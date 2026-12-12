@@ -1,230 +1,170 @@
 # MATS-OS
 
-> A personal website with a retro terminal aesthetic
+**MATS-OS** er en personlig nettside med et retro terminal-design. Prosjektet kombinerer statiske sider, en Rust/Actix-web backend, interaktive spill og en enkel publiseringsløsning for blogginnlegg.
 
-Welcome to MATS-OS — my personal portfolio and blog disguised as a 90s-style operating system. Built with **Rust** and **Actix-web**.
+Publisert versjon: [mats-os.onrender.com](https://mats-os.onrender.com/)
 
-## 🌐 Live Demo
+## Teknologi
 
-Visit the site at: **[mats-os.onrender.com](https://mats-os.onrender.com/)**
+- **Backend:** Rust og Actix-web
+- **Frontend:** HTML, CSS og vanilla JavaScript
+- **Sanntidskommunikasjon:** WebSockets og Actix
+- **Bloggdata:** JSON lagret i `posts.json`
+- **Markdown:** pulldown-cmark
+- **Container:** Docker
+- **Hosting:** Render
 
-## 📂 Complete Project Structure
+## Sider
 
-This tree lists the project’s application files and root-level configuration files currently tracked in the repository.
+Prosjektet inneholder blant annet:
 
-```
+- Hjem og presentasjon
+- Prosjektsider
+- Blogg og administrasjonspanel
+- Om meg
+- Kart og steder
+- Priser og bestillinger
+- Flere nettspill
+- Innhold levert fra Markdown-filer
+
+## Prosjektstruktur
+
+```text
 mats-os/
-├── .gitignore                         # Git ignore rules
-├── Cargo.lock                         # Locked Rust dependency versions
-├── Cargo.toml                         # Rust package manifest and dependencies
-├── Dockerfile                         # Container build configuration
-├── LICENSE                            # Project license
-├── README.md                          # Project documentation
-├── mats-os-main.code-workspace        # VS Code workspace configuration
-├── posts.json                         # Blog posts data
-├── render.yaml                        # Render deployment configuration
+├── public/
+│   ├── css/
+│   ├── js/
+│   ├── md/
+│   └── *.html
 ├── src/
-│   ├── main.rs                        # Rust web server and application entry point
-│   └── loading_game.rs                # Logic for the loading game system
-└── public/                            # Static website files served to visitors
-    ├── 4_på_rad_spill.html            # Connect Four game
-    ├── adminpanel.html                # Admin dashboard (WRITE_ACCESS)
-    ├── bestilling.html                # Booking/order page
-    ├── blogg.html                     # Blog page
-    ├── index.html                     # Home page
-    ├── login.html                     # Login page
-    ├── maps.html                      # Maps page
-    ├── om-meg.html                    # About page
-    ├── places.html                    # Places page
-    ├── priser.html                    # Pricing page
-    ├── prosjekt2.html                 # Project page 2
-    ├── prosjekt3.html                 # Project page 3
-    ├── prosjekt4.html                 # Project page 4
-    ├── prosjekter.html                # Projects page
-    ├── skole.html                     # School page
-    ├── solstua-frisor.html             # Solstua hair salon page
-    ├── spill.html                     # Games page
-    ├── spill_captcha.html             # CAPTCHA game
-    ├── spill_css.html                 # CSS game
-    ├── spill_cursor.html              # Cursor game
-    ├── spill_input.html               # Input inversion game
-    ├── spillhub.html                  # Games hub
-    ├── stigespill.html                # Stairs game
-    ├── css/
-    │   └── style.css                  # Main stylesheet
-    └── js/
-        ├── priser.js                  # Pricing page JavaScript
-        └── script.js                  # Main frontend JavaScript
+│   ├── main.rs
+│   └── loading_game.rs
+├── posts.json
+├── Cargo.toml
+├── Cargo.lock
+├── Dockerfile
+├── render.yaml
+└── README.md
 ```
 
-> `target/` is a Rust build output directory and is not present in the tracked project tree.
+## Kjøre lokalt
 
-## 🖥️ Pages
+### Forutsetninger
 
-- **Hjem** (Home) - Main landing page with navigation to all sections
-- **Prosjekter** (Projects) - My active and completed projects
-- **Blogg** (Blog) - System logs and thoughts
-- **Om Meg** (About) - Information about me
-- **Spill** (Games) - Interactive games, including Connect Four, CAPTCHA, CSS, cursor, input inversion, and stairs games
-- **Places and Maps** - Location and maps pages
-- **Bestilling and Priser** - Booking and pricing pages
-- **Admin Panel** - Admin dashboard with login
-
-## ⚙️ Technical Stack
-
-### Backend (Rust/Actix)
-- **Language**: Rust
-- **Framework**: Actix-web
-- **Runtime**: Tokio (async)
-- **WebSocket**: Actix-web-actors (Real-time multiplayer)
-- **Markdown**: pulldown-cmark (Server-side rendering)
-- **Additional**:
-  - Serde/JSON (serialization)
-  - UUID generation
-  - Regex support
-  - Hex encoding (Session management)
-  - Rand (RNG features)
-
-### Frontend
-- **HTML5** - Semantic markup
-- **CSS3** - Retro terminal styling
-- **Vanilla JavaScript** - Dynamic interactions
-- **WebSockets** - Real-time multiplayer features
-
-### Data Storage
-- **JSON** - Blog posts (`posts.json`)
-
-### Deployment
-- **Render** (`render.yaml` configuration)
-- **Docker** (`Dockerfile`)
-
-## 📝 How to Add Blog Posts
-
-The recommended way to add posts is via the built-in **Admin Panel**:
-
-1. Log in via `login.html` using your admin credentials.
-2. Navigate to `adminpanel.html`.
-3. Fill out the title, date, and content.
-4. Click **PUBLISER**. The server handles HTML escaping and saves it securely to `posts.json`.
-
-Alternatively, for manual edits in `posts.json`:
-```json
-{
-  "id": 1,
-  "title": "Title",
-  "date": "2024-01-01",
-  "timestamp": "1736734272",
-  "content": "Content..."
-}
-```
-
-## 🎨 Design Features
-
-- **Retro Terminal Aesthetic** - Green monospace terminal-style UI
-- **Window-Based Layout** - Classic OS-inspired window containers
-- **Responsive Design** - Works on desktop and mobile devices
-- **Custom Typography** - Monospace font for an authentic terminal feel
-- **Dark Mode** - Dark background with green text
-- **Interactive Games** - Built-in games for entertainment
-- **Real-time Multiplayer** - WebSocket support for live player interactions
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Rust 1.70+ (latest recommended)
+- Rust og Cargo
 - Git
 
-### Local Development
-
-1. Clone the repository:
+### Start serveren
 
 ```bash
 git clone https://github.com/Matsaune123/mats-os.git
 cd mats-os
+
+cargo run --release
 ```
 
-2. Build the Rust project:
+Serveren bruker port `10000` som standard. For å velge en annen port:
+
+```bash
+PORT=3000 cargo run --release
+```
+
+Åpne deretter `http://localhost:3000`.
+
+## Docker
+
+Bygg og kjør containeren:
+
+```bash
+docker build -t mats-os .
+docker run --rm -p 8080:8080 \
+  -e PORT=8080 \
+  mats-os
+```
+
+Åpne `http://localhost:8080`.
+
+## Konfigurasjon
+
+Miljøvariabler som brukes av serveren:
+
+| Variabel | Beskrivelse | Standard |
+|---|---|---|
+| `PORT` | Port serveren binder seg til | `10000` |
+| `ADMIN_USER` | Brukernavn for admin-login | Ikke satt |
+| `ADMIN_PASS` | Passord for admin-login | Ikke satt |
+
+Eksempel:
+
+```bash
+export ADMIN_USER="admin"
+export ADMIN_PASS="velg-et-sikkert-passord"
+export PORT=3000
+```
+
+`ADMIN_USER` og `ADMIN_PASS` må begge være satt for at admin-login skal være aktivert.
+
+## API
+
+Noen sentrale endepunkter:
+
+| Endepunkt | Metode | Beskrivelse |
+|---|---|---|
+| `/api/login` | `POST` | Logger inn adminbrukeren |
+| `/api/logout` | `POST` | Logger ut og fjerner øktcookie |
+| `/api/checksession` | `GET` | Kontrollerer aktiv innlogging |
+| `/api/posts` | `GET` | Returnerer blogginnlegg |
+| `/api/newpost` | `POST` | Oppretter blogginnlegg, krever innlogging |
+| `/md/{filename}` | `GET` | Leser Markdown fra `public/md/` |
+| `/ws/` | `WebSocket` | Sanntids-/spillkommunikasjon |
+
+## Blogg
+
+Blogginnlegg lagres i `posts.json`. Nye innlegg kan opprettes gjennom administrasjonspanelet når adminbruker er konfigurert.
+
+Innlegg har følgende struktur:
+
+```json
+{
+  "id": 1,
+  "title": "Tittel",
+  "date": "2026-01-01",
+  "timestamp": "1767225600",
+  "content": "Innhold"
+}
+```
+
+## Utvikling
+
+Sjekk at prosjektet bygger:
+
+```bash
+cargo check
+```
+
+Bygg en produksjonsversjon:
 
 ```bash
 cargo build --release
 ```
 
-3. Run the server:
+Rust sin dokumentasjonsserver kan bygges og åpnes lokalt med:
 
 ```bash
+cargo doc
 cargo run --release
 ```
 
-4. Visit `http://localhost:3000` (or the configured port).
+Dokumentasjonen blir eksponert via `/docs` når den finnes under `target/doc`.
 
-### Environment Variables
+## Om prosjektet
 
-Set these environment variables as required by the server:
+MATS-OS er utviklet og vedlikeholdt av Mats Vigestad Aune fra Volda, Norge.
 
-```bash
-export ADMIN_USER=your_username
-export ADMIN_PASS=your_password
-export PORT=3000
-```
+- **GitHub:** [Matsaune123](https://github.com/Matsaune123)
+- **E-post:** [Mats.v.aune@hotmail.com](mailto:Mats.v.aune@hotmail.com)
+- **Nettside:** [mats-os.onrender.com](https://mats-os.onrender.com/)
 
-## 📋 Features
+## Lisens
 
-- Rust backend
-- Retro terminal aesthetic with green monochrome UI
-- Dynamic blog loading from JSON
-- Semantic HTML structure
-- Responsive design (desktop and mobile)
-- Interactive games
-- Admin panel with login functionality
-- Fast loading and performance
-
-## 🎮 Games
-
-- **4 på Rad** (Connect Four) - Classic strategy game
-- **CAPTCHA Game** - Verification puzzle
-- **CSS Game** - Browser-based game
-- **Cursor Game** - Cursor interaction game
-- **Input Inversion** - Text input game
-- **Stairs Game** - Interactive game mechanics
-
-## 🔮 Future Improvements
-
-- [x] Admin panel features (Create/Delete posts)
-- [x] Markdown support for documentation
-- [ ] Database integration (PostgreSQL/MongoDB)
-- [ ] Blog search and filtering functionality
-- [ ] Blog categories and tags
-- [ ] Custom 404 page
-- [ ] Favicon and PWA support
-- [ ] User authentication system
-- [ ] Comment system for blog posts
-- [ ] Contact form
-- [ ] Sitemap.xml
-- [ ] Analytics integration
-
-## 👨‍💻 About Me
-
-I'm Mats Vigestad Aune, a tech enthusiast from Volda, Norway. I enjoy:
-- Building and configuring systems
-- Gaming with the clan
-- Geocaching (especially those tricky mystery caches)
-- Web development and full-stack projects
-- Learning Rust and new technologies
-- Working with tech that actually works
-
-Learn more on the [Om Meg](public/om-meg.html) page.
-
-## 📄 License
-
-This project is open source and available under the MIT License.
-
-## 📧 Contact
-
-- **GitHub:** [@Matsaune123](https://github.com/Matsaune123)
-- **Email:** Mats.v.aune@hotmail.com
-- **Website:** [mats-os.onrender.com](https://mats-os.onrender.com/)
-
----
-
-**Built with ❤️ and a retro terminal aesthetic**
+Prosjektet er lisensiert under MIT-lisensen. Se [LICENSE](LICENSE) for detaljer.

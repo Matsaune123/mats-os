@@ -43,6 +43,7 @@
     };
 
     function log(level, message, detail, publish = true) {
+        console.log(`[DEBUG:LOG:${level.toUpperCase()}] ${message}`, detail || "");
         const item = { time: new Date().toISOString(), level, message, detail: detail || null };
         state.logs.push(item);
         if (state.logs.length > 200) state.logs.shift();
@@ -255,6 +256,7 @@
     }
 
     function registerApp(definition) {
+        console.log(`[DEBUG:SYSTEM] Registrerer app: ${definition.id}`);
         if (!definition || typeof definition !== "object") throw new TypeError("App definition must be an object.");
         const { id, name, icon, version, description, entrypoint } = definition;
         if (typeof id !== "string" || !APP_ID_PATTERN.test(id)) throw new TypeError(`Invalid application id: ${id}`);
@@ -294,6 +296,7 @@
     }
 
     function launchApp(appId, options = {}) {
+        console.log(`[DEBUG:SYSTEM] Forsøker å starte app: ${appId}`);
         if (!state.active) throw new Error("The MATS-OS desktop is not running.");
         const app = state.apps.get(appId);
         if (!app) throw new Error(`Application "${appId}" is not registered.`);
@@ -324,6 +327,7 @@
             const content = app.entrypoint(appContext);
             if (!(content instanceof Node)) throw new TypeError(`Application "${appId}" did not return a DOM node.`);
             const record = createWindow(app, instanceId, content, controller);
+            console.log(`[DEBUG:SYSTEM] Vellykket start av app: ${appId} (${instanceId})`);
             state.running.set(instanceId, { appId, instanceId, startedAt: Date.now(), controller });
             state.windows.set(instanceId, record);
             focusWindow(record);
@@ -340,6 +344,7 @@
     }
 
     function closeInstance(instanceId) {
+        console.log(`[DEBUG:SYSTEM] Lukker instans: ${instanceId}`);
         const running = state.running.get(instanceId);
         if (!running) return false;
         const record = state.windows.get(instanceId);
@@ -397,6 +402,7 @@
     }
 
     function createWindow(app, instanceId, content, controller) {
+        console.log(`[DEBUG:WINDOW] Oppretter vindu for: ${instanceId} (${app.id})`);
         const area = workArea();
         const width = Math.min(app.window.width, Math.max(app.window.minWidth, area.width - 24), area.width);
         const height = Math.min(app.window.height, Math.max(app.window.minHeight, area.height - 24), area.height);
@@ -1316,25 +1322,98 @@
     }
 
     function createDesktopShortcut(app, index) {
+        // DEBUG: Oppretter nytt skrivebordsikon
+        console.log(`[DEBUG] Oppretter snarvei for app: ${app.id}`);
         const button = $("button", "os2-desktop-icon");
         button.type = "button";
         button.dataset.appId = app.id;
         button.append($("span", "os2-icon-glyph", app.icon), $("span", "", app.name));
+
         const saved = state.prefs.shortcuts[app.id];
         button.style.left = `${saved && Number.isFinite(saved.x) ? saved.x : 0}px`;
         button.style.top = `${saved && Number.isFinite(saved.y) ? saved.y : index * 82}px`;
-        button.addEventListener("click", event => {
+
+        // Bruk en enkel 'click' for å unngå dobbelklikk-problemer på desktop
+        button.addEventListener("click", (event) => {
+            // DEBUG: Sjekker klikk-hendelse
+            console.log(`[DEBUG] Klikk registrert på: ${app.id}, Drag-status: ${button.dataset.dragged}`);
+        event.preventDefault();
+            event.stopPropagation();
+
+            // Sjekk om vi nettopp dro ikonet
             if (button.dataset.dragged === "true") {
+                console.log(`[DEBUG] Ignorerer klikk pga drag: ${app.id}`);
                 button.dataset.dragged = "false";
-                event.preventDefault();
                 return;
             }
+            console.log(`[DEBUG] Starter app: ${app.id}`);
             api.apps.launch(app.id);
-        }, { signal: state.abort.signal });
-        button.addEventListener("pointerdown", event => startShortcutDrag(event, button), { signal: state.abort.signal });
+        });
+
+        // Bruk mousedown istedenfor pointerdown for å unngå pointer-capture-konflikter
+        button.addEventListener("mousedown", (event) => {
+            // DEBUG: Starter drag-sekvens
+            console.log(`[DEBUG] Mousedown på ikon: ${app.id}`);
+            event.stopPropagation();
+            startShortcutDrag(event, button);
+        });
+
         return button;
     }
 
+    function startShortcutDrag(event, button) {
+        // DEBUG: Initialiserer drag-variabler
+        console.log(`[DEBUG] Starter drag-operasjon for: ${button.dataset.appId}`);
+        if (event.button !== 0) return;
+        const icons = button.parentElement;
+        const desktopRect = icons.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        const offsetX = event.clientX - rect.left;
+        const offsetY = event.clientY - rect.top;
+        let moved = false;
+
+        const move = moveEvent => {
+            moved = true;
+                button.dataset.dragged = "true";
+            // DEBUG: Logger flytting
+            // console.log(`[DEBUG] Flytter ${button.dataset.appId} til ${moveEvent.clientX}, ${moveEvent.clientY}`);
+
+            let newX = moveEvent.clientX - desktopRect.left - offsetX;
+            let newY = moveEvent.clientY - desktopRect.top - offsetY;
+
+            // Snapping: Rund av til nærmeste 20px for å hindre overlap og skape rutenett
+            newX = Math.round(newX / 20) * 20;
+            newY = Math.round(newY / 20) * 20;
+
+            // Hold innenfor desktop-grensene
+            const maxX = Math.max(0, desktopRect.width - button.offsetWidth);
+            const maxY = Math.max(0, desktopRect.height - button.offsetHeight);
+
+            button.style.left = `${Math.max(0, Math.min(newX, maxX))}px`;
+            button.style.top = `${Math.max(0, Math.min(newY, maxY))}px`;
+        };
+
+        const stop = () => {
+            // DEBUG: Stopper drag
+            console.log(`[DEBUG] Stopper drag for: ${button.dataset.appId}, Flyttet: ${moved}`);
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", stop);
+
+            if (moved) {
+                state.prefs.shortcuts[button.dataset.appId] = {
+                    x: parseFloat(button.style.left) || 0,
+                    y: parseFloat(button.style.top) || 0
+        };
+                savePreferences();
+                console.log(`[DEBUG] Posisjon lagret for: ${button.dataset.appId}`);
+    }
+        };
+
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", stop, { once: true });
+
+        event.preventDefault();
+    }
     function createLauncherEntry(app) {
         const launch = $("button", "os2-app-launch");
         launch.type = "button";
@@ -1345,7 +1424,7 @@
         launch.addEventListener("click", () => {
             state.appMenu.classList.add("is-hidden");
             api.apps.launch(app.id);
-        }, { signal: state.abort.signal });
+        });
         return launch;
     }
 
@@ -1367,7 +1446,7 @@
         notifications.setAttribute("aria-label", "Open notification center");
         const clock = $("time", "os2-clock");
         const exit = $("button", "os2-exit-button", "Exit");
-        exit.type = "button";
+            exit.type = "button";
         exit.addEventListener("click", shutdown, { signal: state.abort.signal });
         taskbar.append(start, spacer, notifications, clock, exit);
 
@@ -1423,46 +1502,11 @@
                     record.element.style.top = `${workArea().top}px`;
                     record.element.style.height = `${workArea().height}px`;
                 } else constrainWindow(record);
-            }
+    }
         }, { signal: state.abort.signal });
 
         applyPreferences();
         renderNotifications();
-    }
-
-    function startShortcutDrag(event, button) {
-        if (event.button !== 0) return;
-        const icons = button.parentElement;
-        const desktopRect = icons.getBoundingClientRect();
-        const rect = button.getBoundingClientRect();
-        const offsetX = event.clientX - rect.left;
-        const offsetY = event.clientY - rect.top;
-        const startX = event.clientX;
-        const startY = event.clientY;
-        let moved = false;
-        const move = moveEvent => {
-            if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 5) moved = true;
-            if (!moved) return;
-            const maxX = Math.max(0, desktopRect.width - button.offsetWidth);
-            const maxY = Math.max(0, desktopRect.height - button.offsetHeight);
-            button.style.left = `${Math.max(0, Math.min(moveEvent.clientX - desktopRect.left - offsetX, maxX))}px`;
-            button.style.top = `${Math.max(0, Math.min(moveEvent.clientY - desktopRect.top - offsetY, maxY))}px`;
-        };
-        const stop = () => {
-            icons.removeEventListener("pointermove", move);
-            icons.removeEventListener("pointerup", stop);
-            icons.removeEventListener("pointercancel", stop);
-            if (moved) {
-                button.dataset.dragged = "true";
-                state.prefs.shortcuts[button.dataset.appId] = { x: parseFloat(button.style.left) || 0, y: parseFloat(button.style.top) || 0 };
-                savePreferences();
-            }
-        };
-        icons.addEventListener("pointermove", move);
-        icons.addEventListener("pointerup", stop, { once: true });
-        icons.addEventListener("pointercancel", stop, { once: true });
-        icons.setPointerCapture(event.pointerId);
-        event.preventDefault();
     }
 
     function showDesktopContextMenu(x, y) {
@@ -1518,6 +1562,7 @@
     const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
     async function boot() {
+        console.log("[DEBUG:BOOT] Starter system-boot sequence...");
         if (state.booting || state.active) return;
         state.booting = true;
         state.abort = new AbortController();
@@ -1548,7 +1593,7 @@
                     await backendCheck(timeout.signal);
                 } finally {
                     clearTimeout(timer);
-                }
+        }
                 state.taskbar.querySelector('[aria-label^="Backend"]')?.replaceChildren(document.createTextNode(state.backend.connected ? "Online" : "Offline"));
             }],
             ["STARTING SYSTEM SERVICES…", () => { state.active = true; }]
@@ -1556,6 +1601,7 @@
         try {
             for (let index = 0; index < stages.length; index += 1) {
                 const [message, run] = stages[index];
+                console.log(`[DEBUG:BOOT] Kjører stadium ${index + 1}: ${message}`);
                 view.status.textContent = message;
                 await run();
                 view.progress.style.width = `${Math.round(((index + 1) / stages.length) * 100)}%`;
@@ -1570,12 +1616,14 @@
             state.booting = false;
             state.active = true;
             updateTaskbar();
+            console.log("[DEBUG:BOOT] Boot fullført, systemet er aktivt.");
             emit("system:ready", { version: VERSION, backend: { ...state.backend } });
             log("info", "MATS-OS desktop is ready", { version: VERSION });
             if (!state.backend.connected) {
                 createNotification({ title: "Backend unavailable", message: "The desktop is running offline. Server-backed features may be unavailable.", type: "warning" });
             }
         } catch (error) {
+            console.error("[DEBUG:BOOT] FATAL FEIL under boot:", error);
             const failedComponent = view.status.textContent;
             log("error", "Desktop startup failed", error instanceof Error ? error.message : String(error));
             emit("system:error", { component: failedComponent, message: error.message });
@@ -1654,3 +1702,4 @@
 
     Object.defineProperty(window, "MatsOS", { configurable: true, enumerable: false, value: api });
 })();
+

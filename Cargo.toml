@@ -3,6 +3,7 @@ name = "mats_os"
 version = "0.1.0"
 edition = "2021"
 
+
 [dependencies]
 # Backend
 actix-web = "4"
@@ -20,3 +21,9 @@ regex = "1"
 
 # Frontend (Dioxus)
 dioxus = { version = "0.5", features = ["web"] }
+wasm-bindgen = "0.2"
+
+[lib]
+name = "mats_os_wasm"
+path = "src/desktop.rs"
+crate-type = ["cdylib"]

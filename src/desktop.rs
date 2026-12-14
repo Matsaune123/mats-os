@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 use uuid::Uuid;
+use wasm_bindgen::prelude::*;
 
 #[derive(Clone, Copy, PartialEq)]
 enum AppType { Calculator, SystemMonitor, FileExplorer }
@@ -17,7 +18,7 @@ struct Window {
 fn Portal(on_launch: EventHandler<AppType>) -> Element {
     rsx! {
         style { "
-            .portal-container {{
+            .portal-container {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -27,8 +28,8 @@ fn Portal(on_launch: EventHandler<AppType>) -> Element {
                 color: #f8fafc;
                 font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 text-align: center;
-            }}
-            .portal-card {{
+            }
+            .portal-card {
                 background: rgba(30, 41, 59, 0.7);
                 padding: 3rem;
                 border-radius: 1rem;
@@ -36,8 +37,8 @@ fn Portal(on_launch: EventHandler<AppType>) -> Element {
                 box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
                 backdrop-filter: blur(10px);
                 max-width: 500px;
-            }}
-            .portal-logo {{
+            }
+            .portal-logo {
                 font-size: 4rem;
                 font-weight: 800;
                 margin-bottom: 0.5rem;
@@ -45,17 +46,17 @@ fn Portal(on_launch: EventHandler<AppType>) -> Element {
                 background: linear-gradient(to right, #60a5fa, #a855f7);
                 -webkit-background-clip: text;
                 -webkit-text-fill-color: transparent;
-            }}
-            .portal-subtitle {{
+            }
+            .portal-subtitle {
                 color: #94a3b8;
                 margin-bottom: 2rem;
                 font-size: 1.125rem;
-            }}
-            .portal-actions {{
+            }
+            .portal-actions {
                 display: grid;
                 gap: 1rem;
-            }}
-            .btn-primary {{
+            }
+            .btn-primary {
                 background: #3b82f6;
                 color: white;
                 border: none;
@@ -64,12 +65,12 @@ fn Portal(on_launch: EventHandler<AppType>) -> Element {
                 font-weight: 600;
                 cursor: pointer;
                 transition: all 0.2s;
-            }}
-            .btn-primary:hover {{
+            }
+            .btn-primary:hover {
                 background: #2563eb;
                 transform: translateY(-1px);
-            }}
-            .btn-secondary {{
+            }
+            .btn-secondary {
                 background: rgba(255, 255, 255, 0.05);
                 color: #e2e8f0;
                 text-decoration: none;
@@ -78,10 +79,10 @@ fn Portal(on_launch: EventHandler<AppType>) -> Element {
                 font-weight: 500;
                 border: 1px solid rgba(255, 255, 255, 0.1);
                 transition: all 0.2s;
-            }}
-            .btn-secondary:hover {{
+            }
+            .btn-secondary:hover {
                 background: rgba(255, 255, 255, 0.1);
-            }}
+            }
         " }
         div { class: "portal-container",
             div { class: "portal-card",
@@ -172,13 +173,13 @@ pub fn App() -> Element {
     } else {
         rsx! {
             style { "
-                body {{ margin:0; font-family:sans-serif; overflow:hidden; background: #0f172a; }}
-                .desktop {{ width:100vw; height:100vh; position:relative; background: url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?q=80&w=2560&auto=format&fit=crop') no-repeat center center; background-size: cover; }}
-                .window {{ position:absolute; background:rgba(255, 255, 255, 0.9); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width:400px; height:300px; overflow:hidden; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(5px); }}
-                .title-bar {{ background:rgba(240, 240, 240, 0.8); cursor:move; padding:10px 15px; display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #ddd; font-weight: 600; font-size: 0.9rem; }}
-                .taskbar {{ position:absolute; bottom:0; width:100%; background:rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px); padding:8px; display:flex; gap:10px; border-top: 1px solid rgba(255,255,255,0.1); justify-content: center; }}
-                .task-btn {{ background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 4px; cursor: pointer; transition: 0.2s; }}
-                .task-btn:hover {{ background: rgba(255,255,255,0.2); }}
+                body { margin:0; font-family:sans-serif; overflow:hidden; background: #0f172a; }
+                .desktop { width:100vw; height:100vh; position:relative; background: url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?q=80&w=2560&auto=format&fit=crop') no-repeat center center; background-size: cover; }
+                .window { position:absolute; background:rgba(255, 255, 255, 0.9); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width:400px; height:300px; overflow:hidden; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(5px); }
+                .title-bar { background:rgba(240, 240, 240, 0.8); cursor:move; padding:10px 15px; display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #ddd; font-weight: 600; font-size: 0.9rem; }
+                .taskbar { position:absolute; bottom:0; width:100%; background:rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px); padding:8px; display:flex; gap:10px; border-top: 1px solid rgba(255,255,255,0.1); justify-content: center; }
+                .task-btn { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+                .task-btn:hover { background: rgba(255,255,255,0.2); }
             " }
 
             div { class: "desktop",
@@ -206,6 +207,8 @@ pub fn App() -> Element {
     }
 }
 
-fn main() {
+#[wasm_bindgen]
+pub fn start_desktop() {
     dioxus::web::launch(App);
 }
+

@@ -1,3 +1,4 @@
+.ssh/
 target/
 node_modules/
 /rustup-init.exe

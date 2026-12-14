@@ -548,64 +548,27 @@ async fn main() -> std::io::Result<()> {
         chat_addr: chat_srv,
     };
 
-    let loading_state: loading_game::LoadingState =
-    Arc::new(
-        Mutex::new(
-            loading_game::GameState::default()
-        )
-    );
+    let loading_state: loading_game::LoadingState = Arc::new(Mutex::new(loading_game::GameState::default()));
 
-    let port = match std::env::var("PORT") {
-        Ok(val) => match val.parse::<u16>() {
-            Ok(p) => p,
-            Err(_) => 10000,
-        },
-        Err(_) => 10000,
-    };
-/* Bruk PORT hvis miljøvariabelen er satt, ellers fallback til 10000 */
-
-    let server = match HttpServer::new(move || {
-
-    App::new()
-
+    HttpServer::new(move || {
+        App::new()
         .app_data(web::Data::new(state.clone()))
-
-        .app_data(
-            web::Data::new(
-                loading_state.clone()
-            )
-        )
-
+            .app_data(web::Data::new(loading_state.clone()))
         .service(login)
         .service(logout)
         .service(checksession)
         .service(newpost)
         .service(get_posts)
         .service(serve_markdown)
-
         .service(loading_game::get_state)
         .service(loading_game::rotate)
         .service(loading_game::answer)
         .service(loading_game::reset)
-
-        .service(
-            actix_files::Files::new("/docs", "./target/doc")
-                .show_files_listing(),
-        )
-
         .route("/ws/", web::get().to(ws_index))
-
-        .service(
-            Files::new("/", "public")
-                .index_file("index.html")
-        )
-
-})
-    .bind(("0.0.0.0", port)) {
-        Ok(s) => s,
-        Err(e) => return Err(e),
-    };
-
-    server.run().await
+            .service(Files::new("/", "public").index_file("index.html"))
+    })
+    .bind(("0.0.0.0", 10000))?
+    .run()
+    .await
 }
 

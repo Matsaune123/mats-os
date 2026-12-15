@@ -6,6 +6,8 @@ node_modules/
 *.rmeta
 *.d
 Cargo.lock
+highscores.json
+highscores.json.tmp
 .DS_Store
 *.swp
 *.swo

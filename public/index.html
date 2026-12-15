@@ -51,7 +51,27 @@
     </div>
 </main>
 
-<script>
+<script type="module">
+    // Håndter oppstart av Dioxus/MATS-OS
+    const launchBtn = document.getElementById('os2-launch');
+    launchBtn.addEventListener('click', async () => {
+        try {
+            // Importer den kompilerte WASM-modulen
+            // Merk: Sørg for at du har bygget prosjektet med `dx build --platform web`
+            // og at filene ligger tilgjengelig under /dist eller /pkg
+            const { start_desktop } = await import('/pkg/mats_os.js');
+
+            // Rydd opp hovedsiden
+            document.body.innerHTML = '<div id="main"></div>';
+
+            // Start OS-et
+            start_desktop();
+        } catch (err) {
+            console.error("Kunne ikke starte MATS-OS:", err);
+            alert("Feil: Kunne ikke laste MATS-OS. Sjekk at prosjektet er bygget.");
+        }
+    });
+
     const mineSider = [
         {
             "tittel": "KAOS_HUB",

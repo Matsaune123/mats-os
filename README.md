@@ -37,9 +37,9 @@ mats-os/
 │   ├── md/
 │   └── *.html
 ├── src/
-│   ├── main.rs
-│   └── loading_game.rs
+│   └── main.rs
 ├── posts.json
+├── highscores.json (generated)
 ├── Cargo.toml
 ├── Cargo.lock
 ├── Dockerfile
@@ -115,8 +115,16 @@ Noen sentrale endepunkter:
 | `/api/checksession` | `GET` | Kontrollerer aktiv innlogging |
 | `/api/posts` | `GET` | Returnerer blogginnlegg |
 | `/api/newpost` | `POST` | Oppretter blogginnlegg, krever innlogging |
+| `/api/loading/highscores` | `GET` | Returnerer topp 10 loading-game high scores |
+| `/api/loading/highscores` | `POST` | Lagrer eller oppdaterer en brukers beste prosent |
 | `/md/{filename}` | `GET` | Leser Markdown fra `public/md/` |
 | `/ws/` | `WebSocket` | Sanntids-/spillkommunikasjon |
+
+### Loading Simulator
+
+The Loading Simulator keeps game progress in the browser's `localStorage`, separately for each browser profile. Progress survives reloads; the restart button resets it. High scores are cached in Actix memory and persisted to `highscores.json`. Each username keeps only its best percentage, and the leaderboard shows the top 10.
+
+High-score usernames must be 3-20 ASCII letters, numbers, or underscores, start with a letter, and are matched case-insensitively. This is username-only identification, not account authentication: anyone can submit a score under any valid username, and scores are not protected against tampering. The JSON file must be on persistent storage if scores should survive host restarts or redeployments.
 
 ## MATS-OS 2.0 browser desktop
 

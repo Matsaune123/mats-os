@@ -117,6 +117,14 @@
         .hidden {
             display: none;
         }
+
+        #highscore-username {
+            padding: 10px;
+            background: #05070b;
+            color: var(--primary-color);
+            border: 1px solid var(--border);
+            font-family: inherit;
+        }
     </style>
 </head>
 <body>
@@ -153,7 +161,7 @@ Juster systemet og løs feilene for å nå 100%.
 <div class="status-block">
     <strong>Status:</strong>
     <span id="status-text">
-        Kobler til backend...
+        Laster lokal lagring...
     </span>
 </div>
 
@@ -268,6 +276,27 @@ Juster systemet og løs feilene for å nå 100%.
 
 </div>
 
+<section class="puzzle-area">
+    <h2>HIGH SCORES</h2>
+    <p>Save your current progress with a username (3-20 characters, letters, numbers, underscores).</p>
+    <form id="highscore-form" class="game-controls">
+        <label for="highscore-username">Username:</label>
+        <input
+            id="highscore-username"
+            name="username"
+            type="text"
+            minlength="3"
+            maxlength="20"
+            pattern="[A-Za-z][A-Za-z0-9_]{2,19}"
+            autocomplete="nickname"
+            required>
+        <button type="submit" class="game-button">SAVE PROGRESS</button>
+    </form>
+    <p id="highscore-message" aria-live="polite"></p>
+    <p id="leaderboard-status" aria-live="polite">Loading scores...</p>
+    <ol id="highscore-list"></ol>
+</section>
+
 </div>
 </div>
 </div>
@@ -288,7 +317,7 @@ Juster systemet og løs feilene for å nå 100%.
     </div>
 </footer>
 
-<!-- Rust backend kobles til her senere -->
+<!-- Game progress is stored in this browser. -->
 <script src="js/loading.js"></script>
 
 </body>

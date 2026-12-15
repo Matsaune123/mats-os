@@ -1,4 +1,3 @@
-mod loading_game;
 use actix::prelude::*;
 use actix_files::Files;
 use actix_web::{
@@ -132,6 +131,8 @@ struct AppState {
     sessions: Sessions,
     is_writing: WritingFlag,
     posts_path: String,
+    highscores: Arc<Mutex<HashMap<String, HighScore>>>,
+    highscores_path: String,
     chat_addr: Addr<ChatServer>,
 }
 
@@ -165,6 +166,177 @@ struct Player {
     y: i32,
     name: String,
     color: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct HighScore {
+    username: String,
+    score: u8,
+}
+
+#[derive(Deserialize)]
+struct HighScorePayload {
+    username: String,
+    score: u8,
+}
+
+fn is_valid_username(username: &str) -> bool {
+    let bytes = username.as_bytes();
+    (3..=20).contains(&bytes.len())
+        && bytes[0].is_ascii_alphabetic()
+        && bytes
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_')
+}
+
+fn record_highscore(
+    highscores: &mut HashMap<String, HighScore>,
+    highscore: HighScore,
+) -> bool {
+    let key = highscore.username.to_ascii_lowercase();
+    if highscores
+        .get(&key)
+        .is_some_and(|existing| existing.score >= highscore.score)
+    {
+        return false;
+    }
+
+    highscores.insert(key, highscore);
+    true
+}
+
+fn load_highscores(path: &std::path::Path) -> std::io::Result<HashMap<String, HighScore>> {
+    let contents = match std::fs::read_to_string(path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(HashMap::new());
+        }
+        Err(error) => return Err(error),
+    };
+
+    let saved: Vec<HighScore> = serde_json::from_str(&contents)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+    let mut highscores: HashMap<String, HighScore> = HashMap::new();
+
+    for highscore in saved {
+        if !is_valid_username(&highscore.username) || highscore.score > 100 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "highscore file contains an invalid entry",
+            ));
+        }
+
+        let key = highscore.username.to_ascii_lowercase();
+        match highscores.get_mut(&key) {
+            Some(existing) if highscore.score > existing.score => {
+                *existing = highscore;
+            }
+            Some(_) => {}
+            None => {
+                highscores.insert(key, highscore);
+            }
+        }
+    }
+
+    Ok(highscores)
+}
+
+fn sort_highscores(mut highscores: Vec<HighScore>) -> Vec<HighScore> {
+    highscores.sort_by(|left, right| {
+        right.score.cmp(&left.score).then_with(|| {
+            left.username
+                .to_ascii_lowercase()
+                .cmp(&right.username.to_ascii_lowercase())
+        })
+    });
+    highscores
+}
+
+fn persist_highscores(
+    path: &str,
+    highscores: &HashMap<String, HighScore>,
+) -> std::io::Result<()> {
+    let sorted = sort_highscores(highscores.values().cloned().collect());
+    let serialized = serde_json::to_string_pretty(&sorted)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+    let temporary_path = format!("{path}.tmp");
+    std::fs::write(&temporary_path, serialized)?;
+    if let Err(error) = std::fs::rename(&temporary_path, path) {
+        let _ = std::fs::remove_file(&temporary_path);
+        return Err(error);
+    }
+
+    Ok(())
+}
+
+#[get("/api/loading/highscores")]
+async fn get_highscores(data: web::Data<AppState>) -> impl Responder {
+    let highscores = match data.highscores.lock() {
+        Ok(highscores) => highscores,
+        Err(_) => {
+            return HttpResponse::InternalServerError()
+                .json(serde_json::json!({"error": "Highscore cache unavailable"}));
+        }
+    };
+
+    let mut sorted = sort_highscores(highscores.values().cloned().collect());
+    sorted.truncate(10);
+
+    HttpResponse::Ok().json(sorted)
+}
+
+#[post("/api/loading/highscores")]
+async fn save_highscore(
+    data: web::Data<AppState>,
+    payload: web::Json<HighScorePayload>,
+) -> impl Responder {
+    let payload = payload.into_inner();
+    if !is_valid_username(&payload.username) {
+        return HttpResponse::BadRequest().json(serde_json::json!({
+            "error": "Username must be 3-20 characters, start with a letter, and contain only letters, numbers, or underscores"
+        }));
+    }
+    if payload.score > 100 {
+        return HttpResponse::BadRequest()
+            .json(serde_json::json!({"error": "Score must be between 0 and 100"}));
+    }
+
+    let mut highscores = match data.highscores.lock() {
+        Ok(highscores) => highscores,
+        Err(_) => {
+            return HttpResponse::InternalServerError()
+                .json(serde_json::json!({"error": "Highscore cache unavailable"}));
+        }
+    };
+
+    let highscore = HighScore {
+        username: payload.username,
+        score: payload.score,
+    };
+    let mut updated_highscores = highscores.clone();
+    if !record_highscore(&mut updated_highscores, highscore.clone()) {
+        let existing = updated_highscores
+            .get(&highscore.username.to_ascii_lowercase())
+            .expect("recorded high score must exist");
+        return HttpResponse::Ok().json(serde_json::json!({
+            "success": true,
+            "updated": false,
+            "highscore": existing
+        }));
+    }
+
+    if let Err(error) = persist_highscores(&data.highscores_path, &updated_highscores) {
+        eprintln!("Failed to persist high scores: {error}");
+        return HttpResponse::InternalServerError()
+            .json(serde_json::json!({"error": "Could not save high score"}));
+    }
+
+    *highscores = updated_highscores;
+    HttpResponse::Ok().json(serde_json::json!({
+        "success": true,
+        "updated": true,
+        "highscore": highscore
+    }))
 }
 
 fn escape_html(s: &str) -> String {
@@ -533,11 +705,12 @@ impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for WsSession {
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let posts_path = match std::env::current_dir() {
-        Ok(dir) => dir.join("posts.json"),
-        Err(_) => std::path::PathBuf::from("posts.json"),
-    };
+    let data_dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let posts_path = data_dir.join("posts.json");
     let posts_path = posts_path.to_string_lossy().to_string();
+    let highscores_path = data_dir.join("highscores.json");
+    let highscores = load_highscores(&highscores_path)?;
+    let highscores_path = highscores_path.to_string_lossy().to_string();
 
     let chat_srv = ChatServer::new().start();
 
@@ -545,30 +718,127 @@ async fn main() -> std::io::Result<()> {
         sessions: Arc::new(Mutex::new(HashMap::new())),
         is_writing: Arc::new(Mutex::new(false)),
         posts_path,
+        highscores: Arc::new(Mutex::new(highscores)),
+        highscores_path,
         chat_addr: chat_srv,
     };
-
-    let loading_state: loading_game::LoadingState = Arc::new(Mutex::new(loading_game::GameState::default()));
 
     HttpServer::new(move || {
         App::new()
         .app_data(web::Data::new(state.clone()))
-            .app_data(web::Data::new(loading_state.clone()))
         .service(login)
         .service(logout)
         .service(checksession)
         .service(newpost)
         .service(get_posts)
+        .service(get_highscores)
+        .service(save_highscore)
         .service(serve_markdown)
-        .service(loading_game::get_state)
-        .service(loading_game::rotate)
-        .service(loading_game::answer)
-        .service(loading_game::reset)
         .route("/ws/", web::get().to(ws_index))
             .service(Files::new("/", "public").index_file("index.html"))
     })
     .bind(("0.0.0.0", 10000))?
     .run()
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn username_validation_enforces_format() {
+        assert!(is_valid_username("Mats_123"));
+        assert!(is_valid_username("A12"));
+        assert!(!is_valid_username("ab"));
+        assert!(!is_valid_username("1Mats"));
+        assert!(!is_valid_username("Mats Name"));
+        assert!(!is_valid_username("Måns"));
+        assert!(!is_valid_username("abcdefghijklmnopqrstu"));
+    }
+
+    #[test]
+    fn usernames_keep_only_the_best_score_case_insensitively() {
+        let mut highscores = HashMap::new();
+        assert!(record_highscore(
+            &mut highscores,
+            HighScore {
+                username: "Mats".to_string(),
+                score: 40,
+            }
+        ));
+        assert!(!record_highscore(
+            &mut highscores,
+            HighScore {
+                username: "MATS".to_string(),
+                score: 35,
+            }
+        ));
+        assert!(record_highscore(
+            &mut highscores,
+            HighScore {
+                username: "mats".to_string(),
+                score: 75,
+            }
+        ));
+
+        assert_eq!(highscores.len(), 1);
+        assert_eq!(highscores["mats"].score, 75);
+    }
+
+    #[actix_web::test]
+    async fn highscore_api_validates_and_persists_best_scores() {
+        use actix_web::{http::StatusCode, test};
+
+        let path = std::env::temp_dir().join(format!(
+            "mats-os-highscores-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        let state = AppState {
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+            is_writing: Arc::new(Mutex::new(false)),
+            posts_path: String::new(),
+            highscores: Arc::new(Mutex::new(HashMap::new())),
+            highscores_path: path.to_string_lossy().to_string(),
+            chat_addr: ChatServer::new().start(),
+        };
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(state))
+                .service(get_highscores)
+                .service(save_highscore),
+        )
+        .await;
+
+        let invalid_request = test::TestRequest::post()
+            .uri("/api/loading/highscores")
+            .set_json(serde_json::json!({"username": "bad name", "score": 50}))
+            .to_request();
+        let response = test::call_service(&app, invalid_request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+        for score in [50, 25] {
+            let request = test::TestRequest::post()
+                .uri("/api/loading/highscores")
+                .set_json(serde_json::json!({"username": "Mats", "score": score}))
+                .to_request();
+            let response = test::call_service(&app, request).await;
+            assert_eq!(response.status(), StatusCode::OK);
+        }
+
+        let request = test::TestRequest::get()
+            .uri("/api/loading/highscores")
+            .to_request();
+        let response = test::call_service(&app, request).await;
+        let scores: Vec<HighScore> = test::read_body_json(response).await;
+        assert_eq!(scores.len(), 1);
+        assert_eq!(scores[0].score, 50);
+
+        let persisted = std::fs::read_to_string(&path).unwrap();
+        let persisted_scores: Vec<HighScore> = serde_json::from_str(&persisted).unwrap();
+        assert_eq!(persisted_scores.len(), 1);
+        assert_eq!(persisted_scores[0].score, 50);
+        std::fs::remove_file(path).unwrap();
+    }
 }
 

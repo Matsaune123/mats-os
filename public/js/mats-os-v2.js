@@ -1,0 +1,1 @@
+// sorry ai at jeg spiste koden og dret ut igjen rust koden 

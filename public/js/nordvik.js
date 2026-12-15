@@ -1,5 +1,6 @@
 const LONN_PER_HOUR = 850
 const HOUR_LIMIT = 10
+
 let hourCountInput = document.getElementById("hour-count-input");
 let calculateButton = document.getElementById("calculate-button");
 let orderTotal = document.getElementById("order-total");

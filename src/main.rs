@@ -153,13 +153,6 @@ pub fn App() -> Element {
         div { style: "background: red; width: 100px; height: 100px;", "TEST RENDER" }
     }
 }
-
 fn main() {
-    dioxus::launch(App);
-}
-
-#[wasm_bindgen]
-#[wasm_bindgen]
-pub fn start_desktop() {
     dioxus::launch(App);
 }

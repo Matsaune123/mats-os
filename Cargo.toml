@@ -17,6 +17,7 @@ serde_json = "1.0"
 rand = "0.8"
 pulldown-cmark = "0.12"
 regex = "1"
+hex = "0.4"
 
 # Backend-avhengigheter (gjør dem fullstendig valgfrie)
 actix-web = { version = "4", optional = true }
@@ -34,3 +35,7 @@ backend = ["actix-web", "actix-files", "actix", "actix-web-actors", "tokio"]
 name = "mats_os_server"
 path = "src/main.rs"
 required-features = ["backend"]
+
+
+
+

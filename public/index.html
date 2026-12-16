@@ -59,7 +59,7 @@
             // Importer den kompilerte WASM-modulen
             // Merk: Sørg for at du har bygget prosjektet med `dx build --platform web`
             // og at filene ligger tilgjengelig under /dist eller /pkg
-            const { start_desktop } = await import('/pkg/mats_os.js');
+            const { start_desktop } = await import('./pkg/mats_os.js');
 
             // Rydd opp hovedsiden
             document.body.innerHTML = '<div id="main"></div>';

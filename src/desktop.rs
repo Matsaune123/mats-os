@@ -149,70 +149,10 @@ fn WindowComponent(win: Window, on_close: EventHandler<MouseEvent>, on_drag: Eve
 
 #[component]
 pub fn App() -> Element {
-    let mut windows = use_signal::<Vec<Window>>(|| vec![]);
-    let mut show_desktop = use_signal(|| false);
-
-    let mut launch_app = move |app: AppType| {
-        let title = match app {
-            AppType::Calculator => "Kalkulator",
-            AppType::SystemMonitor => "Systemmonitor",
-            AppType::FileExplorer => "Filutforsker",
-        };
-        let len = windows.read().len();
-        windows.write().push(Window {
-            id: Uuid::new_v4(),
-            app_type: app,
-            title: title.into(),
-            x: 100.0 + (len as f64 * 30.0),
-            y: 100.0 + (len as f64 * 30.0),
-        });
-        show_desktop.set(true);
-    };
-
-    if !*show_desktop.read() {
-        rsx! { Portal { on_launch: move |app| launch_app(app) } }
-    } else {
-        rsx! {
-            style { "
-                body {{ margin:0; font-family:sans-serif; overflow:hidden; background: #0f172a; }}
-                .desktop {{ width:100vw; height:100vh; position:relative; background: url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?q=80&w=2560&auto=format&fit=crop') no-repeat center center; background-size: cover; }}
-                .window {{ position:absolute; background:rgba(255, 255, 255, 0.9); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width:400px; height:300px; overflow:hidden; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(5px); }}
-                .title-bar {{ background:rgba(240, 240, 240, 0.8); cursor:move; padding:10px 15px; display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #ddd; font-weight: 600; font-size: 0.9rem; }}
-                .taskbar {{ position:absolute; bottom:0; width:100%; background:rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px); padding:8px; display:flex; gap:10px; border-top: 1px solid rgba(255,255,255,0.1); justify-content: center; }}
-                .task-btn {{ background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 4px; cursor: pointer; transition: 0.2s; }}
-                .task-btn:hover {{ background: rgba(255,255,255,0.2); }}
-            " }
-
-            div { class: "desktop",
-
-
-
-
-                for (idx, id) in windows.read().iter().map(|w| w.id).collect::<Vec<_>>().into_iter().enumerate() {
-                            WindowComponent {
-                                key: "{id}",
-                                win: windows.read()[idx].clone(),
-                        on_close: move |_| { windows.write().remove(idx); },
-                        on_drag: move |new_pos: (f64, f64)| {
-                            let mut w = windows.write();
-                            w[idx].x = new_pos.0;
-                            w[idx].y = new_pos.1;
-                        }
-                    }
-                }
-
-
-                div { class: "taskbar",
-                    button { class: "task-btn", onclick: move |_| show_desktop.set(false), "PORTAL" }
-                    button { class: "task-btn", onclick: move |_| launch_app(AppType::Calculator), "KALKULATOR" }
-                    button { class: "task-btn", onclick: move |_| launch_app(AppType::FileExplorer), "FILER" }
-                    button { class: "task-btn", onclick: move |_| launch_app(AppType::SystemMonitor), "MONITOR" }
-                }
-            }
-        }
+    rsx! {
+        div { style: "background: red; width: 100px; height: 100px;", "TEST RENDER" }
     }
 }
-
 #[wasm_bindgen]
 pub fn start_desktop() {
     dioxus::launch(App);

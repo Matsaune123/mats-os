@@ -2,9 +2,11 @@ use dioxus::prelude::*;
 use uuid::Uuid;
 use wasm_bindgen::prelude::*;
 
+#[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq)]
 enum AppType { Calculator, SystemMonitor, FileExplorer }
 
+#[allow(dead_code)]
 #[derive(Clone, PartialEq)]
 struct Window {
     id: Uuid,

@@ -1,3 +1,15 @@
+
+
+
+
+
+
+
+
+
+
+
+
 use actix::prelude::*;
 use actix_files::Files;
 use actix_web::{
@@ -6,13 +18,18 @@ use actix_web::{
 };
 use actix_web_actors::ws;
 use rand::RngCore;
-use serde::{Deserialize, Serialize};
+mod models;
+use models::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio::fs;
 
 type Sessions = Arc<Mutex<HashMap<String, bool>>>;
 type WritingFlag = Arc<Mutex<bool>>;
+
+fn to_json_str(val: serde_json::Value) -> String {
+    serde_json::to_string(&val).unwrap_or_default()
+}
 
 #[derive(Message)]
 #[rtype(result = "()")]
@@ -75,13 +92,10 @@ impl Handler<Disconnect> for ChatServer {
         self.sessions.remove(&msg.id);
         if let Some(pid) = msg.player_id {
             self.players.remove(&pid);
-            let broadcast_msg = match serde_json::json!({
+                        let broadcast_msg = to_json_str(serde_json::json!({
                 "type": "playerDisconnected",
                 "id": pid
-            })
-            .to_string() {
-                s => s,
-            };
+            }));
 
             for recp in self.sessions.values() {
                 let _ = recp.do_send(WsMessage(broadcast_msg.clone()));
@@ -112,13 +126,10 @@ impl Handler<SetPlayer> for ChatServer {
     fn handle(&mut self, msg: SetPlayer, _ctx: &mut Context<Self>) {
         self.players.insert(msg.player.id.clone(), msg.player);
 
-        let serialized_players = match serde_json::json!({
+                let serialized_players = to_json_str(serde_json::json!({
             "type": "currentPlayers",
             "players": self.players
-        })
-        .to_string() {
-            s => s,
-        };
+        }));
 
         for recp in self.sessions.values() {
             let _ = recp.do_send(WsMessage(serialized_players.clone()));
@@ -135,6 +146,129 @@ struct AppState {
     highscores_path: String,
     chat_addr: Addr<ChatServer>,
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 struct NewPost {
@@ -586,13 +720,10 @@ impl Actor for WsSession {
         let recip = addr.recipient::<WsMessage>();
         let chat = self.chat_addr.clone();
 
-        let init_msg = match serde_json::json!({
+                let init_msg = to_json_str(serde_json::json!({
             "type": "init",
             "id": self.player_id
-        })
-        .to_string() {
-            s => s,
-        };
+        }));
 
         ctx.text(init_msg);
 
@@ -679,15 +810,14 @@ impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for WsSession {
                             }
                             "chatMessage" => {
                                 if let Some(msgv) = v.get("msg").and_then(|m| m.as_str()) {
-                                    let clean = escape_html(msgv);
+                                                                        let clean = escape_html(msgv);
                                     if !clean.is_empty() {
-                                        if let Ok(mjson) = serde_json::to_string(&serde_json::json!({
+                                        let mjson = to_json_str(serde_json::json!({
                                             "type": "chatMessage",
                                             "id": self.player_id,
                                             "msg": clean
-                                        })) {
-                                            self.chat_addr.do_send(Broadcast { msg: mjson });
-                                        }
+                                        }));
+                                        self.chat_addr.do_send(Broadcast { msg: mjson });
                                     }
                                 }
                             }
@@ -841,4 +971,3 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
-

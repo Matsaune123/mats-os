@@ -58,7 +58,7 @@
         const previousContent = Array.from(document.body.childNodes);
 
         try {
-            const { default: init, start_desktop } = await import('./pkg/mats_os.js');
+            const { default: init, start_desktop } = await import('/pkg/mats_os.js');
             await init();
 
             const mountPoint = document.createElement('div');
@@ -68,7 +68,8 @@
         } catch (err) {
             document.body.replaceChildren(...previousContent);
             console.error("Kunne ikke starte MATS-OS:", err);
-            alert("Feil: Kunne ikke laste MATS-OS. Sjekk at prosjektet er bygget.");
+            const reason = err instanceof Error ? err.message : String(err);
+            alert(`Feil: Kunne ikke laste MATS-OS: ${reason}`);
         }
     });
 

@@ -3,5 +3,5 @@ services:
     name: mats-os
     env: rust
     plan: free
-    buildCommand: cargo build --release --features backend --bin mats_os_server
+    buildCommand: rustup target add wasm32-unknown-unknown && cargo install wasm-pack --locked && wasm-pack build --target web --out-dir public/pkg && cargo build --release --features backend --bin mats_os_server
     startCommand: cargo run --release --features backend --bin mats_os_server

@@ -2,22 +2,23 @@
 name = "mats_os"
 version = "0.1.0"
 edition = "2021"
+autobins = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
-path = "src/main.rs"
+path = "src/lib.rs"
 
 [dependencies]
 dioxus = { version = "0.8.0-alpha.4", features = ["web"] }
 wasm-bindgen = "0.2"
-getrandom = { version = "0.2", features = ["js"] }
-uuid = { version = "1", features = ["v4", "js"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-rand = "0.8"
-pulldown-cmark = "0.12"
-regex = "1"
-hex = "0.4"
+getrandom = { version = "0.2", features = ["js"], optional = true }
+uuid = { version = "1", features = ["v4", "js"], optional = true }
+serde = { version = "1.0", features = ["derive"], optional = true }
+serde_json = { version = "1.0", optional = true }
+rand = { version = "0.8", optional = true }
+pulldown-cmark = { version = "0.12", optional = true }
+regex = { version = "1", optional = true }
+hex = { version = "0.4", optional = true }
 
 # Backend-avhengigheter (gjør dem fullstendig valgfrie)
 actix-web = { version = "4", optional = true }
@@ -29,11 +30,25 @@ tokio = { version = "1", features = ["full"], optional = true }
 [features]
 # Ingen default-features. Dette forhindrer at server-koden inkluderes i WASM-builds.
 default = []
-backend = ["actix-web", "actix-files", "actix", "actix-web-actors", "tokio"]
+backend = [
+    "dep:actix-web",
+    "dep:actix-files",
+    "dep:actix",
+    "dep:actix-web-actors",
+    "dep:tokio",
+    "dep:getrandom",
+    "dep:uuid",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:rand",
+    "dep:pulldown-cmark",
+    "dep:regex",
+    "dep:hex",
+]
 
 [[bin]]
 name = "mats_os_server"
-path = "src/bin/server.rs"
+path = "src/main.rs"
 required-features = ["backend"]
 
 

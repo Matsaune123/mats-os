@@ -315,9 +315,11 @@ async fn save_highscore(
     };
     let mut updated_highscores = highscores.clone();
     if !record_highscore(&mut updated_highscores, highscore.clone()) {
-        let existing = updated_highscores
-            .get(&highscore.username.to_ascii_lowercase())
-            .expect("recorded high score must exist");
+        let Some(existing) = updated_highscores.get(&highscore.username.to_ascii_lowercase()) else {
+            eprintln!("Recorded high score was missing from the updated score list");
+            return HttpResponse::InternalServerError()
+                .json(serde_json::json!({"error": "Could not read high score"}));
+        };
         return HttpResponse::Ok().json(serde_json::json!({
             "success": true,
             "updated": false,
@@ -705,7 +707,7 @@ impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for WsSession {
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let data_dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let data_dir = std::env::current_dir()?;
     let posts_path = data_dir.join("posts.json");
     let posts_path = posts_path.to_string_lossy().to_string();
     let highscores_path = data_dir.join("highscores.json");
@@ -745,6 +747,8 @@ async fn main() -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     #[test]
     fn username_validation_enforces_format() {
@@ -787,7 +791,7 @@ mod tests {
     }
 
     #[actix_web::test]
-    async fn highscore_api_validates_and_persists_best_scores() {
+    async fn highscore_api_validates_and_persists_best_scores() -> TestResult {
         use actix_web::{http::StatusCode, test};
 
         let path = std::env::temp_dir().join(format!(
@@ -834,11 +838,12 @@ mod tests {
         assert_eq!(scores.len(), 1);
         assert_eq!(scores[0].score, 50);
 
-        let persisted = std::fs::read_to_string(&path).unwrap();
-        let persisted_scores: Vec<HighScore> = serde_json::from_str(&persisted).unwrap();
+        let persisted = std::fs::read_to_string(&path)?;
+        let persisted_scores: Vec<HighScore> = serde_json::from_str(&persisted)?;
         assert_eq!(persisted_scores.len(), 1);
         assert_eq!(persisted_scores[0].score, 50);
-        std::fs::remove_file(path).unwrap();
+        std::fs::remove_file(path)?;
+        Ok(())
     }
 }
 

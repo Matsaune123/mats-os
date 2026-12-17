@@ -55,18 +55,18 @@
     // Håndter oppstart av Dioxus/MATS-OS
     const launchBtn = document.getElementById('os2-launch');
     launchBtn.addEventListener('click', async () => {
+        const previousContent = Array.from(document.body.childNodes);
+
         try {
-            // Importer den kompilerte WASM-modulen
-            // Merk: Sørg for at du har bygget prosjektet med `dx build --platform web`
-            // og at filene ligger tilgjengelig under /dist eller /pkg
-            const { start_desktop } = await import('./pkg/mats_os.js');
+            const { default: init, start_desktop } = await import('./pkg/mats_os.js');
+            await init();
 
-            // Rydd opp hovedsiden
-            document.body.innerHTML = '<div id="main"></div>';
-
-            // Start OS-et
+            const mountPoint = document.createElement('div');
+            mountPoint.id = 'main';
+            document.body.replaceChildren(mountPoint);
             start_desktop();
         } catch (err) {
+            document.body.replaceChildren(...previousContent);
             console.error("Kunne ikke starte MATS-OS:", err);
             alert("Feil: Kunne ikke laste MATS-OS. Sjekk at prosjektet er bygget.");
         }

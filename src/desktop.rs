@@ -1,148 +1,157 @@
 use dioxus::prelude::*;
-use uuid::Uuid;
 use wasm_bindgen::prelude::*;
 
-#[allow(dead_code)]
-#[derive(Clone, Copy, PartialEq)]
-enum AppType { Calculator, SystemMonitor, FileExplorer }
+const DESKTOP_CSS: &str = r#"
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; }
+    .desktop {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        color: #f8fafc;
+        background: radial-gradient(circle at top, #1e293b 0, #0f172a 70%);
+        font-family: "Segoe UI", Roboto, sans-serif;
+    }
+    .desktop-menubar {
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px;
+        background: rgba(15, 23, 42, 0.92);
+        border-bottom: 1px solid #334155;
+        font-weight: 700;
+    }
+    .desktop-icons {
+        position: absolute;
+        top: 58px;
+        left: 18px;
+        display: grid;
+        gap: 14px;
+    }
+    .desktop-app {
+        width: 84px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: #e2e8f0;
+        cursor: pointer;
+        padding: 8px 4px;
+        text-align: center;
+    }
+    .desktop-app:hover { background: rgba(148, 163, 184, 0.14); }
+    .desktop-app-icon {
+        display: block;
+        margin: 0 auto 5px;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background: #2563eb;
+        line-height: 44px;
+        font-size: 22px;
+    }
+    .desktop-window {
+        position: absolute;
+        width: min(520px, calc(100vw - 40px));
+        height: 300px;
+        overflow: hidden;
+        border: 1px solid #475569;
+        border-radius: 10px;
+        background: #f8fafc;
+        color: #1e293b;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+        z-index: 10;
+    }
+    .window-titlebar {
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px 0 12px;
+        background: #e2e8f0;
+        border-bottom: 1px solid #cbd5e1;
+        cursor: move;
+        user-select: none;
+    }
+    .window-close {
+        width: 12px;
+        height: 12px;
+        border: 0;
+        border-radius: 50%;
+        background: #ef4444;
+        cursor: pointer;
+    }
+    .window-content { padding: 18px; }
+"#;
 
-#[allow(dead_code)]
+#[derive(Clone, Copy, PartialEq)]
+enum AppType {
+    Calculator,
+    SystemMonitor,
+    FileExplorer,
+}
+
+impl AppType {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Calculator => "Kalkulator",
+            Self::SystemMonitor => "Systemstatus",
+            Self::FileExplorer => "Filutforsker",
+        }
+    }
+}
+
 #[derive(Clone, PartialEq)]
-struct Window {
-    id: Uuid,
+struct DesktopWindow {
+    id: usize,
     app_type: AppType,
-    title: String,
     x: f64,
     y: f64,
 }
 
 #[component]
-fn Portal(on_launch: EventHandler<AppType>) -> Element {
+fn WindowComponent(
+    window: DesktopWindow,
+    on_close: EventHandler<usize>,
+    on_drag_start: EventHandler<(usize, f64, f64)>,
+) -> Element {
     rsx! {
-        style { "
-            .portal-container {{
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                height: 100vh;
-                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-                color: #f8fafc;
-                font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-                text-align: center;
-            }}
-            .portal-card {{
-                background: rgba(30, 41, 59, 0.7);
-                padding: 3rem;
-                border-radius: 1rem;
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-                backdrop-filter: blur(10px);
-                max-width: 500px;
-            }}
-            .portal-logo {{
-                font-size: 4rem;
-                font-weight: 800;
-                margin-bottom: 0.5rem;
-                letter-spacing: -0.025em;
-                background: linear-gradient(to right, #60a5fa, #a855f7);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-            }}
-            .portal-subtitle {{
-                color: #94a3b8;
-                margin-bottom: 2rem;
-                font-size: 1.125rem;
-            }}
-            .portal-actions {{
-                display: grid;
-                gap: 1rem;
-            }}
-            .btn-primary {{
-                background: #3b82f6;
-                color: white;
-                border: none;
-                padding: 0.75rem 1.5rem;
-                border-radius: 0.5rem;
-                font-weight: 600;
-                cursor: pointer;
-                transition: all 0.2s;
-            }}
-            .btn-primary:hover {{
-                background: #2563eb;
-                transform: translateY(-1px);
-            }}
-            .btn-secondary {{
-                background: rgba(255, 255, 255, 0.05);
-                color: #e2e8f0;
-                text-decoration: none;
-                padding: 0.75rem 1.5rem;
-                border-radius: 0.5rem;
-                font-weight: 500;
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                transition: all 0.2s;
-            }}
-            .btn-secondary:hover {{
-                background: rgba(255, 255, 255, 0.1);
-            }}
-        " }
-        div { class: "portal-container",
-            div { class: "portal-card",
-                div { class: "portal-logo", "MATS.OS" }
-                p { class: "portal-subtitle", "V2.0 RUST_EDITION" }
-                div { class: "portal-actions",
-                    button { 
-                        class: "btn-primary",
-                        onclick: move |_| on_launch.call(AppType::SystemMonitor),
-                        "LANSÉR DESKTOP 2.0"
-                    }
-                    a { class: "btn-secondary", href: "/spillhub.html", "KAOS_HUB (SPILL)" }
-                    a { class: "btn-secondary", href: "/blogg.html", "SYSTEM_LOGG (BLOGG)" }
+        div {
+            class: "desktop-window",
+            style: "left: {window.x}px; top: {window.y}px;",
+            div {
+                class: "window-titlebar",
+                onmousedown: move |event| {
+                    let point = event.data.client_coordinates();
+                    on_drag_start.call((
+                        window.id,
+                        point.x as f64 - window.x,
+                        point.y as f64 - window.y,
+                    ));
+                },
+                span { "{window.app_type.title()}" }
+                button {
+                    class: "window-close",
+                    aria_label: "Lukk vindu",
+                    onclick: move |_| on_close.call(window.id),
                 }
             }
-        }
-    }
-}
-
-#[component]
-fn WindowComponent(win: Window, on_close: EventHandler<MouseEvent>, on_drag: EventHandler<(f64, f64)>) -> Element {
-    let mut dragging = use_signal(|| false);
-    let mut offset = use_signal(|| (0.0, 0.0));
-
-    rsx! {
-        div { 
-            class: "window", 
-            style: "top: {win.y}px; left: {win.x}px; z-index: 100;",
-            div { 
-                class: "title-bar",
-                onmousedown: move |e| {
-                    dragging.set(true);
-                    offset.set((e.data.client_coordinates().x as f64 - win.x, e.data.client_coordinates().y as f64 - win.y));
-                },
-                onmousemove: move |e| {
-                    if *dragging.read() {
-                        on_drag.call((e.data.client_coordinates().x as f64 - offset.read().0, e.data.client_coordinates().y as f64 - offset.read().1));
-                    }
-                },
-                onmouseup: move |_| dragging.set(false),
-                onmouseleave: move |_| dragging.set(false),
-                span { "{win.title}" }
-                button { 
-                    style: "background: #ff5f57; border:none; border-radius:50%; width:12px; height:12px; cursor:pointer;",
-                    onclick: on_close, 
-                    "" 
-                }
-            }
-            div { 
-                style: "padding: 15px; color: #333; height: calc(100% - 40px); overflow: auto;",
-                match win.app_type {
-                    AppType::Calculator => rsx! { "Kalkulator-logikk kommer her..." },
-                    AppType::SystemMonitor => rsx! { 
-                        h3 { "Systemstatus" }
-                        p { "Kjører på Rust/Dioxus (Wasm)" }
-                        p { "Backend: Actix-Web" }
+            div { class: "window-content",
+                match window.app_type {
+                    AppType::Calculator => rsx! {
+                        h2 { "Kalkulator" }
+                        p { "Denne appen er klar for kalkulatorlogikk." }
                     },
-                    AppType::FileExplorer => rsx! { "Viser virtuelle filer..." },
+                    AppType::SystemMonitor => rsx! {
+                        h2 { "Systemstatus" }
+                        p { "Rust/Dioxus WebAssembly" }
+                        p { "Aktivt backend: Actix-Web" }
+                    },
+                    AppType::FileExplorer => rsx! {
+                        h2 { "Filutforsker" }
+                        p { "Virtuelle filer kommer her." }
+                    },
                 }
             }
         }
@@ -151,10 +160,75 @@ fn WindowComponent(win: Window, on_close: EventHandler<MouseEvent>, on_drag: Eve
 
 #[component]
 pub fn App() -> Element {
+    let mut windows = use_signal(Vec::<DesktopWindow>::new);
+    let mut next_id = use_signal(|| 1usize);
+    let mut dragging = use_signal(|| None::<(usize, f64, f64)>);
+
+    let mut launch = move |app_type: AppType| {
+        let id = *next_id.read();
+        next_id += 1;
+        let offset = ((id - 1) % 5) as f64 * 32.0;
+        windows.write().push(DesktopWindow {
+            id,
+            app_type,
+            x: 170.0 + offset,
+            y: 90.0 + offset,
+        });
+    };
+
     rsx! {
-        div { style: "background: red; width: 100px; height: 100px;", "TEST RENDER" }
+        style { "{DESKTOP_CSS}" }
+        div { class: "desktop",
+            onmousemove: move |event| {
+                if let Some((id, offset_x, offset_y)) = *dragging.read() {
+                    let point = event.data.client_coordinates();
+                    if let Some(window) =
+                        windows.write().iter_mut().find(|window| window.id == id)
+                    {
+                        window.x = (point.x as f64 - offset_x).max(0.0);
+                        window.y = (point.y as f64 - offset_y).max(38.0);
+                    }
+                }
+            },
+            onmouseup: move |_| dragging.set(None),
+            onmouseleave: move |_| dragging.set(None),
+            header { class: "desktop-menubar",
+                span { "MATS-OS" }
+                span { "V2.0 // Rust" }
+            }
+            nav { class: "desktop-icons", aria_label: "Program",
+                button {
+                    class: "desktop-app",
+                    onclick: move |_| launch(AppType::Calculator),
+                    span { class: "desktop-app-icon", "1" }
+                    span { "Kalkulator" }
+                }
+                button {
+                    class: "desktop-app",
+                    onclick: move |_| launch(AppType::SystemMonitor),
+                    span { class: "desktop-app-icon", "S" }
+                    span { "System" }
+                }
+                button {
+                    class: "desktop-app",
+                    onclick: move |_| launch(AppType::FileExplorer),
+                    span { class: "desktop-app-icon", "F" }
+                    span { "Filer" }
+                }
+            }
+            for window in windows.read().iter().cloned() {
+                WindowComponent {
+                    window,
+                    on_close: move |id| {
+                        windows.write().retain(|item| item.id != id);
+                    },
+                    on_drag_start: move |drag| dragging.set(Some(drag)),
+                }
+            }
+        }
     }
 }
+
 #[wasm_bindgen]
 pub fn start_desktop() {
     dioxus::launch(App);

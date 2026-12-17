@@ -7,11 +7,10 @@ Publisert versjon: [mats-os.onrender.com](https://mats-os.onrender.com/)
 ## Teknologi
 
 - **Backend:** Rust og Actix-web
-- **Frontend:** HTML, CSS og vanilla JavaScript
+- **Frontend:** HTML, CSS, JavaScript og Rust/Dioxus via WebAssembly
 - **Sanntidskommunikasjon:** WebSockets og Actix
 - **Bloggdata:** JSON lagret i `posts.json`
 - **Markdown:** pulldown-cmark
-- **Container:** Docker
 - **Hosting:** Render
 
 ## Sider
@@ -37,12 +36,15 @@ mats-os/
 │   ├── md/
 │   └── *.html
 ├── src/
+│   ├── bin/
+│   │   └── server.rs
+│   ├── desktop.rs
+│   ├── lib.rs
 │   └── main.rs
 ├── posts.json
 ├── highscores.json (generated)
 ├── Cargo.toml
 ├── Cargo.lock
-├── Dockerfile
 ├── render.yaml
 └── README.md
 ```
@@ -53,6 +55,14 @@ mats-os/
 
 - Rust og Cargo
 - Git
+- `wasm32-unknown-unknown`-målet (`rustup target add wasm32-unknown-unknown`)
+- `wasm-pack` for å bygge desktop-WASM
+
+### Bygg desktop
+
+```bash
+wasm-pack build --target web --out-dir public/pkg
+```
 
 ### Start serveren
 
@@ -60,29 +70,10 @@ mats-os/
 git clone https://github.com/Matsaune123/mats-os.git
 cd mats-os
 
-cargo run --release
+cargo run --release --features backend --bin mats_os_server
 ```
 
-Serveren bruker port `10000` som standard. For å velge en annen port:
-
-```bash
-PORT=3000 cargo run --release
-```
-
-Åpne deretter `http://localhost:3000`.
-
-## Docker
-
-Bygg og kjør containeren:
-
-```bash
-docker build -t mats-os .
-docker run --rm -p 8080:8080 \
-  -e PORT=8080 \
-  mats-os
-```
-
-Åpne `http://localhost:8080`.
+Serveren bruker port `10000`. Åpne `http://localhost:10000`.
 
 ## Konfigurasjon
 
@@ -90,7 +81,6 @@ Miljøvariabler som brukes av serveren:
 
 | Variabel | Beskrivelse | Standard |
 |---|---|---|
-| `PORT` | Port serveren binder seg til | `10000` |
 | `ADMIN_USER` | Brukernavn for admin-login | Ikke satt |
 | `ADMIN_PASS` | Passord for admin-login | Ikke satt |
 
@@ -99,7 +89,6 @@ Eksempel:
 ```bash
 export ADMIN_USER="admin"
 export ADMIN_PASS="velg-et-sikkert-passord"
-export PORT=3000
 ```
 
 `ADMIN_USER` og `ADMIN_PASS` må begge være satt for at admin-login skal være aktivert.
@@ -209,14 +198,14 @@ cargo check
 Bygg en produksjonsversjon:
 
 ```bash
-cargo build --release
+cargo build --release --features backend --bin mats_os_server
 ```
 
 Rust sin dokumentasjonsserver kan bygges og åpnes lokalt med:
 
 ```bash
 cargo doc
-cargo run --release
+cargo run --release --features backend --bin mats_os_server
 ```
 
 Dokumentasjonen blir eksponert via `/docs` når den finnes under `target/doc`.

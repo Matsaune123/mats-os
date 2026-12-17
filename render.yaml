@@ -3,5 +3,5 @@ services:
     name: mats-os
     env: rust
     plan: free
-    buildCommand: cargo build --release
-    startCommand: cargo run --release
+    buildCommand: cargo build --release --features backend --bin mats_os_server
+    startCommand: cargo run --release --features backend --bin mats_os_server

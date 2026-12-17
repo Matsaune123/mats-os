@@ -61,6 +61,8 @@ mats-os/
 ### Bygg desktop
 
 ```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --locked
 wasm-pack build --target web --out-dir public/pkg
 ```
 

@@ -58,7 +58,18 @@
         const previousContent = Array.from(document.body.childNodes);
 
         try {
-            const { default: init, start_desktop } = await import('/pkg/mats_os.js');
+            const moduleUrl = new URL('/pkg/mats_os.js', window.location.origin);
+            const moduleResponse = await fetch(moduleUrl, { method: 'HEAD', cache: 'no-store' });
+            if (!moduleResponse.ok) {
+                throw new Error(`MATS-OS-modulen svarer med HTTP ${moduleResponse.status}.`);
+            }
+
+            const contentType = moduleResponse.headers.get('content-type') || '';
+            if (!contentType.toLowerCase().includes('javascript')) {
+                throw new Error(`Uventet innholdstype for MATS-OS-modulen: ${contentType || 'ukjent'}.`);
+            }
+
+            const { default: init, start_desktop } = await import(moduleUrl.href);
             await init();
 
             const mountPoint = document.createElement('div');

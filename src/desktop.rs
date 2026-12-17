@@ -2,87 +2,222 @@ use dioxus::prelude::*;
 use wasm_bindgen::prelude::*;
 
 const DESKTOP_CSS: &str = r#"
-    * { box-sizing: border-box; }
-    body { margin: 0; overflow: hidden; }
     .desktop {
-        position: relative;
+        --desktop-accent: #00ff66;
+        --desktop-accent-dark: #00cc55;
+        --desktop-bg: #0a0e17;
+        --desktop-surface: #111827;
+        --desktop-border: #263445;
+        --desktop-text-dim: #8892b0;
+        --desktop-text: #d1d5db;
+        position: fixed;
+        inset: 0;
+        isolation: isolate;
         width: 100vw;
         height: 100vh;
+        height: 100dvh;
         overflow: hidden;
-        color: #f8fafc;
-        background: radial-gradient(circle at top, #1e293b 0, #0f172a 70%);
-        font-family: "Segoe UI", Roboto, sans-serif;
+        color: var(--desktop-accent);
+        background-color: var(--desktop-bg);
+        background-image:
+            linear-gradient(rgba(0, 255, 102, 0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 255, 102, 0.035) 1px, transparent 1px),
+            radial-gradient(ellipse at 50% 0%, #14251e 0%, var(--desktop-bg) 65%);
+        background-size: 32px 32px, 32px 32px, auto;
+        font-family: "Courier New", Courier, monospace;
+        user-select: none;
     }
     .desktop-menubar {
-        height: 38px;
+        position: relative;
+        z-index: 20;
+        height: 46px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 14px;
-        background: rgba(15, 23, 42, 0.92);
-        border-bottom: 1px solid #334155;
-        font-weight: 700;
+        padding: 0 20px;
+        background: rgba(17, 24, 39, 0.96);
+        border-bottom: 2px solid var(--desktop-accent);
+        box-shadow: 0 4px 18px rgba(0, 255, 102, 0.08);
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 1px;
+    }
+    .desktop-menubar span:first-child {
+        text-shadow: 0 0 10px rgba(0, 255, 102, 0.45);
+    }
+    .desktop-menubar span:last-child {
+        color: var(--desktop-text-dim);
+        font-size: 11px;
     }
     .desktop-icons {
         position: absolute;
-        top: 58px;
-        left: 18px;
-        display: grid;
-        gap: 14px;
+        top: 66px;
+        left: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
     }
     .desktop-app {
-        width: 84px;
-        border: 0;
-        border-radius: 10px;
+        width: 92px;
+        min-height: 92px;
+        border: 1px solid transparent;
+        border-radius: 4px;
         background: transparent;
-        color: #e2e8f0;
+        color: var(--desktop-text);
         cursor: pointer;
-        padding: 8px 4px;
+        padding: 10px 5px;
         text-align: center;
+        font: inherit;
+        font-size: 11px;
+        transition: background-color 0.18s, border-color 0.18s, transform 0.18s;
     }
-    .desktop-app:hover { background: rgba(148, 163, 184, 0.14); }
+    .desktop-app:hover {
+        background: rgba(0, 255, 102, 0.08);
+        border-color: rgba(0, 255, 102, 0.35);
+        color: var(--desktop-accent);
+        transform: translateY(-2px);
+    }
+    .desktop-app:focus-visible {
+        outline: 2px solid var(--desktop-accent);
+        outline-offset: 2px;
+    }
     .desktop-app-icon {
-        display: block;
-        margin: 0 auto 5px;
-        width: 44px;
-        height: 44px;
-        border-radius: 10px;
-        background: #2563eb;
-        line-height: 44px;
-        font-size: 22px;
+        display: grid;
+        place-items: center;
+        margin: 0 auto 9px;
+        width: 46px;
+        height: 46px;
+        border: 1px solid var(--desktop-accent);
+        border-radius: 6px;
+        background: rgba(0, 255, 102, 0.09);
+        color: var(--desktop-accent);
+        box-shadow: inset 0 0 14px rgba(0, 255, 102, 0.06), 0 0 12px rgba(0, 255, 102, 0.08);
+        font-size: 20px;
+        font-weight: bold;
     }
     .desktop-window {
         position: absolute;
-        width: min(520px, calc(100vw - 40px));
-        height: 300px;
+        left: clamp(10px, var(--window-x), calc(100vw - 540px - 10px));
+        top: clamp(56px, var(--window-y), calc(100vh - 340px));
+        width: min(540px, calc(100vw - 32px));
+        min-height: 300px;
         overflow: hidden;
-        border: 1px solid #475569;
-        border-radius: 10px;
-        background: #f8fafc;
-        color: #1e293b;
-        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+        border: 1px solid var(--desktop-accent);
+        border-radius: 6px;
+        background: var(--desktop-surface);
+        color: var(--desktop-text);
+        box-shadow: 0 0 24px rgba(0, 255, 102, 0.12), 0 18px 50px rgba(0, 0, 0, 0.55);
         z-index: 10;
     }
     .window-titlebar {
-        height: 38px;
+        min-height: 42px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 10px 0 12px;
-        background: #e2e8f0;
-        border-bottom: 1px solid #cbd5e1;
+        padding: 0 13px;
+        background: var(--desktop-accent);
+        color: var(--desktop-bg);
+        border-bottom: 1px solid var(--desktop-accent-dark);
         cursor: move;
         user-select: none;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 0.5px;
     }
     .window-close {
-        width: 12px;
-        height: 12px;
-        border: 0;
-        border-radius: 50%;
-        background: #ef4444;
+        position: relative;
+        width: 22px;
+        height: 22px;
+        border: 1px solid rgba(10, 14, 23, 0.45);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--desktop-bg);
         cursor: pointer;
     }
-    .window-content { padding: 18px; }
+    .window-close::before,
+    .window-close::after {
+        content: "";
+        position: absolute;
+        top: 9px;
+        left: 5px;
+        width: 10px;
+        height: 2px;
+        background: currentColor;
+        transform: rotate(45deg);
+    }
+    .window-close::after {
+        transform: rotate(-45deg);
+    }
+    .window-close:hover {
+        background: var(--desktop-bg);
+        color: var(--desktop-accent);
+    }
+    .window-close:focus-visible {
+        outline: 2px solid var(--desktop-bg);
+        outline-offset: 2px;
+    }
+    .window-content {
+        padding: 22px;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+    .window-content h2 {
+        margin: 0 0 16px;
+        padding-bottom: 9px;
+        border-bottom: 1px solid var(--desktop-border);
+        color: var(--desktop-accent);
+        font-size: 19px;
+        text-shadow: 0 0 10px rgba(0, 255, 102, 0.18);
+    }
+    .window-content p {
+        margin: 0 0 10px;
+        color: var(--desktop-text);
+    }
+    .window-content p:last-child {
+        margin-bottom: 0;
+    }
+    @media (max-width: 640px), (max-height: 480px) {
+        .desktop-menubar {
+            padding: 0 12px;
+        }
+        .desktop-icons {
+            top: auto;
+            right: 10px;
+            bottom: 12px;
+            left: 10px;
+            flex-direction: row;
+            justify-content: center;
+            gap: 4px;
+            padding: 6px;
+            border: 1px solid rgba(0, 255, 102, 0.3);
+            border-radius: 6px;
+            background: rgba(17, 24, 39, 0.94);
+        }
+        .desktop-app {
+            width: min(92px, 30vw);
+            min-height: 76px;
+            padding: 7px 3px;
+        }
+        .desktop-window {
+            top: 56px;
+            right: 10px;
+            bottom: 10px;
+            left: 10px;
+            display: flex;
+            width: auto;
+            min-height: 0;
+            flex-direction: column;
+        }
+        .window-titlebar {
+            flex-shrink: 0;
+        }
+        .window-content {
+            min-height: 0;
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px;
+        }
+    }
 "#;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -119,7 +254,7 @@ fn WindowComponent(
     rsx! {
         div {
             class: "desktop-window",
-            style: "left: {window.x}px; top: {window.y}px;",
+            style: "--window-x: {window.x}px; --window-y: {window.y}px;",
             div {
                 class: "window-titlebar",
                 onmousedown: move |event| {
@@ -186,7 +321,7 @@ pub fn App() -> Element {
                         windows.write().iter_mut().find(|window| window.id == id)
                     {
                         window.x = (point.x as f64 - offset_x).max(0.0);
-                        window.y = (point.y as f64 - offset_y).max(38.0);
+                        window.y = (point.y as f64 - offset_y).max(46.0);
                     }
                 }
             },

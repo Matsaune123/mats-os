@@ -1,9 +1,27 @@
 use dioxus::prelude::*;
 use wasm_bindgen::prelude::*;
+use crate::editor::TextEditor;
+use crate::terminal::Terminal;
 
 const DESKTOP_CSS: &str = r#"
+    :root {
+        --accent-color: #00ff66;
+    }
+    .theme-manager { padding: 20px; }
+    .color-swatch { width: 30px; height: 30px; display: inline-block; cursor: pointer; border: 1px solid white; }
+
+    .terminal-container { display: flex; flex-direction: column; height: 100%; font-family: monospace; }
+    .terminal-output { flex: 1; overflow_y: auto; background: #000; color: #0f0; padding: 10px; }
+    .terminal-input { background: #000; color: #0f0; border: none; outline: none; padding: 5px; }
+
+    .editor-container { display: flex; flex-direction: column; height: 100%; }
+    .editor-toolbar { padding: 5px; border-bottom: 1px solid var(--desktop-border); }
+    .editor-layout { display: flex; flex: 1; gap: 5px; }
+    .editor-textarea, .editor-preview { flex: 1; padding: 10px; background: #0a0e17; color: white; border: 1px solid var(--desktop-border); }
+
     .desktop {
-        --desktop-accent: #00ff66;
+
+        --desktop-accent: var(--accent-color);
         --desktop-accent-dark: #00cc55;
         --desktop-bg: #0a0e17;
         --desktop-surface: #111827;
@@ -273,6 +291,9 @@ enum AppType {
     Calculator,
     SystemMonitor,
     FileExplorer,
+    TextEditor,
+    Terminal,
+    ThemeManager,
 }
 
 impl AppType {
@@ -281,6 +302,9 @@ impl AppType {
             Self::Calculator => "Kalkulator",
             Self::SystemMonitor => "Systemstatus",
             Self::FileExplorer => "Filutforsker",
+            Self::TextEditor => "MATS Editor",
+            Self::Terminal => "MATS-SH",
+            Self::ThemeManager => "Innstillinger",
         }
     }
 }
@@ -294,13 +318,42 @@ struct DesktopWindow {
 }
 
 #[component]
+pub fn ThemeManager() -> Element {
+    rsx! {
+                        div { class: "theme-manager",
+                            h2 { "Innstillinger" }
+                            p { "Velg aksentfarge:" }
+                            div {
+                                button { class: "color-swatch", style: "background: #00ff66;", onclick: move |_| {
+                    if let Some(window) = web_sys::window() {
+                        if let Some(document) = window.document() {
+                            if let Some(root) = document.document_element() {
+                                let _ = root.set_attribute("style", "--accent-color: #00ff66; --desktop-accent: #00ff66;");
+                            }
+                        }
+                    }
+                                }}
+                                button { class: "color-swatch", style: "background: #0000ff;", onclick: move |_| {
+                    if let Some(window) = web_sys::window() {
+                        if let Some(document) = window.document() {
+                            if let Some(root) = document.document_element() {
+                                let _ = root.set_attribute("style", "--accent-color: #0000ff; --desktop-accent: #0000ff;");
+                            }
+                        }
+                }
+                }}
+        }
+    }
+}
+}
+
+#[component]
 fn WindowComponent(
     window: DesktopWindow,
     on_close: EventHandler<usize>,
     on_drag_start: EventHandler<(usize, f64, f64)>,
 ) -> Element {
     let mut input = use_signal(|| String::new());
-
     rsx! {
         div {
             class: "desktop-window",
@@ -333,7 +386,7 @@ fn WindowComponent(
                                     let current_val = input.read().clone();
                                     input.set(eval_math(&current_val));
                                 }
-                            },
+            },
                             oninput: move |e| input.set(e.value())
                         }
                         div { class: "calc-grid",
@@ -341,7 +394,7 @@ fn WindowComponent(
                                 {
                                     let btn_class = if ["=", "+", "-", "*", "/"].contains(&v) { "calc-btn calc-btn-op" } else { "calc-btn" };
                                     rsx! {
-                                        button {
+                button {
                                             class: "{btn_class}",
                                             onclick: move |_| {
                                                 let mut val = input.write();
@@ -350,14 +403,14 @@ fn WindowComponent(
                                                     "C" => val.clear(),
                                                     "←" => { val.pop(); },
                                                     _ => val.push_str(v),
-                                                }
-                                            },
+                }
+                    },
                                             "{v}"
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                }
+            }
+        }
+    }
+}
                     },
                     AppType::SystemMonitor => rsx! {
                         h2 { "Systemstatus" }
@@ -368,7 +421,10 @@ fn WindowComponent(
                         h2 { "Filutforsker" }
                         p { "Virtuelle filer kommer her." }
                     },
-                }
+                    AppType::TextEditor => rsx! { TextEditor {} },
+                    AppType::Terminal => rsx! { Terminal {} },
+                    AppType::ThemeManager => rsx! { ThemeManager {} },
+}
             }
         }
     }
@@ -430,6 +486,24 @@ pub fn App() -> Element {
                     onclick: move |_| launch(AppType::FileExplorer),
                     span { class: "desktop-app-icon", "F" }
                     span { "Filer" }
+                }
+                button {
+                    class: "desktop-app",
+                    onclick: move |_| launch(AppType::TextEditor),
+                    span { class: "desktop-app-icon", "T" }
+                    span { "Editor" }
+                }
+                button {
+                    class: "desktop-app",
+                    onclick: move |_| launch(AppType::Terminal),
+                    span { class: "desktop-app-icon", ">_" }
+                    span { "Terminal" }
+                }
+                button {
+                    class: "desktop-app",
+                    onclick: move |_| launch(AppType::ThemeManager),
+                    span { class: "desktop-app-icon", "I" }
+                    span { "Innstillinger" }
                 }
             }
             for window in windows.read().iter().cloned() {

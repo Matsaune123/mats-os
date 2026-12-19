@@ -218,7 +218,55 @@ const DESKTOP_CSS: &str = r#"
             padding: 18px;
         }
     }
+    .calc-input {
+        width: 100%;
+        padding: 10px;
+        font-size: 18px;
+        background: #0a0e17;
+        border: 1px solid #263445;
+        color: #d1d5db;
+        text-align: right;
+        margin-bottom: 10px;
+        border-radius: 4px;
+    }
+    .calc-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+    }
+    .calc-btn {
+        padding: 10px;
+        background: #1f2937;
+        border: 1px solid #263445;
+        color: #d1d5db;
+        cursor: pointer;
+        border-radius: 4px;
+        font-weight: bold;
+    }
+    .calc-btn:hover {
+        background: #374151;
+    }
+    .calc-btn-op {
+        background: #00ff66;
+        color: #0a0e17;
+    }
+    .calc-btn-op:hover {
+        background: #00cc55;
+    }
 "#;
+
+fn eval_math(expr: &str) -> String {
+    match meval::eval_str(expr) {
+        Ok(res) => {
+            if res.is_finite() {
+                res.to_string()
+            } else {
+                "Ugyldig".to_string()
+            }
+        }
+        Err(_) => "Ugyldig uttrykk".to_string(),
+    }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum AppType {
@@ -251,6 +299,8 @@ fn WindowComponent(
     on_close: EventHandler<usize>,
     on_drag_start: EventHandler<(usize, f64, f64)>,
 ) -> Element {
+    let mut input = use_signal(|| String::new());
+
     rsx! {
         div {
             class: "desktop-window",
@@ -275,8 +325,39 @@ fn WindowComponent(
             div { class: "window-content",
                 match window.app_type {
                     AppType::Calculator => rsx! {
-                        h2 { "Kalkulator" }
-                        p { "Denne appen er klar for kalkulatorlogikk." }
+                        input {
+                            class: "calc-input",
+                            value: "{input}",
+                            onkeydown: move |e| {
+                                if e.key().to_string() == "Enter" {
+                                    let current_val = input.read().clone();
+                                    input.set(eval_math(&current_val));
+                                }
+                            },
+                            oninput: move |e| input.set(e.value())
+                        }
+                        div { class: "calc-grid",
+                            for v in ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "0", ".", "=", "+", "C", "^", "(", ")", "←"] {
+                                {
+                                    let btn_class = if ["=", "+", "-", "*", "/"].contains(&v) { "calc-btn calc-btn-op" } else { "calc-btn" };
+                                    rsx! {
+                                        button {
+                                            class: "{btn_class}",
+                                            onclick: move |_| {
+                                                let mut val = input.write();
+                                                match v {
+                                                    "=" => *val = eval_math(&val),
+                                                    "C" => val.clear(),
+                                                    "←" => { val.pop(); },
+                                                    _ => val.push_str(v),
+                                                }
+                                            },
+                                            "{v}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     AppType::SystemMonitor => rsx! {
                         h2 { "Systemstatus" }
@@ -368,3 +449,4 @@ pub fn App() -> Element {
 pub fn start_desktop() {
     dioxus::launch(App);
 }
+

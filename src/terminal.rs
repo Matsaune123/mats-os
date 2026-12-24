@@ -1,4 +1,5 @@
 use dioxus::prelude::*;
+use wasm_bindgen::JsCast;
 
 #[component]
 pub fn Terminal() -> Element {
@@ -22,7 +23,17 @@ pub fn Terminal() -> Element {
     };
 
     rsx! {
-        div { class: "terminal-container",
+        div {
+            class: "terminal-container",
+            onclick: move |_| {
+                if let Some(window) = web_sys::window() {
+                    if let Some(document) = window.document() {
+                        if let Some(el) = document.query_selector(".terminal-input").ok().flatten() {
+                            let _ = el.dyn_into::<web_sys::HtmlElement>().map(|e| e.focus());
+                        }
+                    }
+                }
+            },
             div { class: "terminal-output",
                 for line in history.read().iter() {
                     pre { "{line}" }
@@ -30,6 +41,7 @@ pub fn Terminal() -> Element {
             }
             input {
                 class: "terminal-input",
+                autofocus: true,
                 value: "{input}",
                 oninput: move |e| input.set(e.value()),
                 onkeydown: move |e| {
@@ -42,3 +54,4 @@ pub fn Terminal() -> Element {
         }
     }
 }
+

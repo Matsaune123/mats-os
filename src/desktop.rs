@@ -11,13 +11,13 @@ const DESKTOP_CSS: &str = r#"
     .color-swatch { width: 30px; height: 30px; display: inline-block; cursor: pointer; border: 1px solid white; }
 
     .terminal-container { display: flex; flex-direction: column; height: 100%; font-family: monospace; }
-    .terminal-output { flex: 1; overflow_y: auto; background: #000; color: #0f0; padding: 10px; }
+    .terminal-output { flex: 1; overflow-y: auto; background: #000; color: #0f0; padding: 10px; }
     .terminal-input { background: #000; color: #0f0; border: none; outline: none; padding: 5px; }
 
     .editor-container { display: flex; flex-direction: column; height: 100%; }
     .editor-toolbar { padding: 5px; border-bottom: 1px solid var(--desktop-border); }
-    .editor-layout { display: flex; flex: 1; gap: 5px; }
-    .editor-textarea, .editor-preview { flex: 1; padding: 10px; background: #0a0e17; color: white; border: 1px solid var(--desktop-border); }
+    .editor-layout { display: flex; flex: 1; gap: 5px; min-height: 0; }
+    .editor-textarea, .editor-preview { flex: 1; padding: 10px; background: #0a0e17; color: white; border: 1px solid var(--desktop-border); overflow: auto; }
 
     .desktop {
 
@@ -115,20 +115,36 @@ const DESKTOP_CSS: &str = r#"
     }
     .desktop-window {
         position: absolute;
-        left: clamp(10px, var(--window-x), calc(100vw - 540px - 10px));
-        top: clamp(56px, var(--window-y), calc(100vh - 340px));
-        width: min(540px, calc(100vw - 32px));
-        min-height: 300px;
-        overflow: hidden;
+        left: var(--window-x);
+        top: var(--window-y);
+        width: var(--window-w);
+        height: var(--window-h);
+        min-width: 280px;
+        min-height: 180px;
+        display: flex;
+            flex-direction: column;
+        overflow: visible;
         border: 1px solid var(--desktop-accent);
         border-radius: 6px;
         background: var(--desktop-surface);
         color: var(--desktop-text);
         box-shadow: 0 0 24px rgba(0, 255, 102, 0.12), 0 18px 50px rgba(0, 0, 0, 0.55);
         z-index: 10;
-    }
+        }
+    .desktop-window.is-maximized {
+        left: 0 !important;
+        top: 46px !important;
+        width: 100vw !important;
+        height: calc(100vh - 46px) !important;
+        height: calc(100dvh - 46px) !important;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        }
     .window-titlebar {
         min-height: 42px;
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -136,28 +152,73 @@ const DESKTOP_CSS: &str = r#"
         background: var(--desktop-accent);
         color: var(--desktop-bg);
         border-bottom: 1px solid var(--desktop-accent-dark);
+        border-radius: 5px 5px 0 0;
         cursor: move;
         user-select: none;
+        touch-action: none;
         font-size: 12px;
         font-weight: bold;
         letter-spacing: 0.5px;
     }
-    .window-close {
+    .desktop-window.is-maximized .window-titlebar {
+        border-radius: 0;
+        cursor: default;
+    }
+    .window-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+    .window-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+    .window-btn {
         position: relative;
-        width: 22px;
-        height: 22px;
+        width: 24px;
+        height: 24px;
+        padding: 0;
         border: 1px solid rgba(10, 14, 23, 0.45);
         border-radius: 4px;
         background: transparent;
         color: var(--desktop-bg);
         cursor: pointer;
     }
+    .window-btn:hover {
+        background: var(--desktop-bg);
+        color: var(--desktop-accent);
+    }
+    .window-btn:focus-visible {
+        outline: 2px solid var(--desktop-bg);
+        outline-offset: 2px;
+    }
+    .window-maximize::before {
+        content: "";
+        position: absolute;
+        inset: 6px;
+        border: 2px solid currentColor;
+        border-radius: 1px;
+    }
+    .window-maximize.is-restoring::before {
+        inset: 7px 5px 5px 7px;
+    }
+    .window-maximize.is-restoring::after {
+        content: "";
+        position: absolute;
+        inset: 5px 7px 7px 5px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-bottom-color: transparent;
+    }
     .window-close::before,
     .window-close::after {
         content: "";
         position: absolute;
-        top: 9px;
-        left: 5px;
+        top: 10px;
+        left: 6px;
         width: 10px;
         height: 2px;
         background: currentColor;
@@ -166,18 +227,18 @@ const DESKTOP_CSS: &str = r#"
     .window-close::after {
         transform: rotate(-45deg);
     }
-    .window-close:hover {
-        background: var(--desktop-bg);
-        color: var(--desktop-accent);
-    }
-    .window-close:focus-visible {
-        outline: 2px solid var(--desktop-bg);
-        outline-offset: 2px;
-    }
     .window-content {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
         padding: 22px;
         font-size: 13px;
         line-height: 1.6;
+        border-radius: 0 0 5px 5px;
+        user-select: text;
+    }
+    .desktop-window.is-maximized .window-content {
+        border-radius: 0;
     }
     .window-content h2 {
         margin: 0 0 16px;
@@ -193,6 +254,31 @@ const DESKTOP_CSS: &str = r#"
     }
     .window-content p:last-child {
         margin-bottom: 0;
+    }
+    .resize-handle {
+        position: absolute;
+        z-index: 2;
+        touch-action: none;
+    }
+    .resize-n  { top: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+    .resize-s  { bottom: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+    .resize-e  { right: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+    .resize-w  { left: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+    .resize-ne { top: -4px; right: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+    .resize-nw { top: -4px; left: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+    .resize-se { bottom: -4px; right: -4px; width: 14px; height: 14px; cursor: nwse-resize; }
+    .resize-sw { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+    .resize-se::after {
+        content: "";
+        position: absolute;
+        right: 5px;
+        bottom: 5px;
+        width: 7px;
+        height: 7px;
+        border-right: 2px solid var(--desktop-accent);
+        border-bottom: 2px solid var(--desktop-accent);
+        opacity: 0.7;
+        pointer-events: none;
     }
     @media (max-width: 640px), (max-height: 480px) {
         .desktop-menubar {
@@ -223,8 +309,13 @@ const DESKTOP_CSS: &str = r#"
             left: 10px;
             display: flex;
             width: auto;
+            height: auto;
+            min-width: 0;
             min-height: 0;
             flex-direction: column;
+        }
+        .resize-handle {
+            display: none;
         }
         .window-titlebar {
             flex-shrink: 0;
@@ -273,6 +364,30 @@ const DESKTOP_CSS: &str = r#"
     }
 "#;
 
+const MENUBAR_HEIGHT: f64 = 46.0;
+const MIN_WINDOW_WIDTH: f64 = 280.0;
+const MIN_WINDOW_HEIGHT: f64 = 180.0;
+const DEFAULT_WINDOW_WIDTH: f64 = 540.0;
+const DEFAULT_WINDOW_HEIGHT: f64 = 380.0;
+
+fn viewport_size() -> (f64, f64) {
+                    if let Some(window) = web_sys::window() {
+        let w = window
+            .inner_width()
+            .ok()
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1280.0);
+        let h = window
+            .inner_height()
+            .ok()
+            .and_then(|v| v.as_f64())
+            .unwrap_or(720.0);
+        (w, h)
+    } else {
+        (1280.0, 720.0)
+                            }
+                        }
+
 fn eval_math(expr: &str) -> String {
     match meval::eval_str(expr) {
         Ok(res) => {
@@ -309,14 +424,49 @@ impl AppType {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum ResizeDir {
+    N,
+    S,
+    E,
+    W,
+    NE,
+    NW,
+    SE,
+    SW,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Interaction {
+    Drag {
+        id: usize,
+        offset_x: f64,
+        offset_y: f64,
+                },
+    Resize {
+        id: usize,
+        dir: ResizeDir,
+        start_mouse_x: f64,
+        start_mouse_y: f64,
+        start_x: f64,
+        start_y: f64,
+        start_w: f64,
+        start_h: f64,
+            },
+                        }
+
 #[derive(Clone, PartialEq)]
 struct DesktopWindow {
     id: usize,
     app_type: AppType,
     x: f64,
     y: f64,
+    w: f64,
+    h: f64,
+    z: usize,
+    maximized: bool,
+    restore_rect: Option<(f64, f64, f64, f64)>,
 }
-
 #[component]
 pub fn ThemeManager() -> Element {
     rsx! {
@@ -350,29 +500,62 @@ pub fn ThemeManager() -> Element {
 #[component]
 fn WindowComponent(
     window: DesktopWindow,
+    on_focus: EventHandler<usize>,
     on_close: EventHandler<usize>,
+    on_toggle_maximize: EventHandler<usize>,
     on_drag_start: EventHandler<(usize, f64, f64)>,
+    on_resize_start: EventHandler<(usize, ResizeDir, f64, f64)>,
 ) -> Element {
     let mut input = use_signal(|| String::new());
+    let win_class = if window.maximized {
+        "desktop-window is-maximized"
+    } else {
+        "desktop-window"
+    };
+    let max_class = if window.maximized {
+        "window-btn window-maximize is-restoring"
+    } else {
+        "window-btn window-maximize"
+    };
+    let max_label = if window.maximized {
+        "Gjenopprett vindu"
+    } else {
+        "Maksimer vindu"
+    };
+
     rsx! {
         div {
-            class: "desktop-window",
-            style: "--window-x: {window.x}px; --window-y: {window.y}px;",
+            class: "{win_class}",
+            style: "--window-x: {window.x}px; --window-y: {window.y}px; --window-w: {window.w}px; --window-h: {window.h}px; z-index: {window.z};",
+            onpointerdown: move |_| on_focus.call(window.id),
             div {
                 class: "window-titlebar",
-                onmousedown: move |event| {
+                ondoubleclick: move |_| on_toggle_maximize.call(window.id),
+                onpointerdown: move |event| {
+                    if event.data.trigger_button() != Some(dioxus::html::input_data::MouseButton::Primary) {
+                        return;
+                    }
+                    on_focus.call(window.id);
                     let point = event.data.client_coordinates();
-                    on_drag_start.call((
-                        window.id,
-                        point.x as f64 - window.x,
-                        point.y as f64 - window.y,
-                    ));
+                    on_drag_start.call((window.id, point.x as f64, point.y as f64));
                 },
-                span { "{window.app_type.title()}" }
+                span { class: "window-title", "{window.app_type.title()}" }
+                div {
+                    class: "window-controls",
+                    onpointerdown: move |event| event.stop_propagation(),
+                    ondoubleclick: move |event| event.stop_propagation(),
+                    button {
+                        class: "{max_class}",
+                        aria_label: "{max_label}",
+                        title: "{max_label}",
+                        onclick: move |_| on_toggle_maximize.call(window.id),
+                    }
                 button {
-                    class: "window-close",
-                    aria_label: "Lukk vindu",
-                    onclick: move |_| on_close.call(window.id),
+                        class: "window-btn window-close",
+                        aria_label: "Lukk vindu",
+                        title: "Lukk vindu",
+                        onclick: move |_| on_close.call(window.id),
+                }
                 }
             }
             div { class: "window-content",
@@ -385,10 +568,10 @@ fn WindowComponent(
                                 if e.key().to_string() == "Enter" {
                                     let current_val = input.read().clone();
                                     input.set(eval_math(&current_val));
-                                }
-            },
+                }
+                    },
                             oninput: move |e| input.set(e.value())
-                        }
+                }
                         div { class: "calc-grid",
                             for v in ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "0", ".", "=", "+", "C", "^", "(", ")", "←"] {
                                 {
@@ -403,13 +586,13 @@ fn WindowComponent(
                                                     "C" => val.clear(),
                                                     "←" => { val.pop(); },
                                                     _ => val.push_str(v),
-                }
+            }
                     },
                                             "{v}"
-                }
-            }
         }
     }
+}
+}
 }
                     },
                     AppType::SystemMonitor => rsx! {
@@ -424,7 +607,29 @@ fn WindowComponent(
                     AppType::TextEditor => rsx! { TextEditor {} },
                     AppType::Terminal => rsx! { Terminal {} },
                     AppType::ThemeManager => rsx! { ThemeManager {} },
-}
+                }
+            }
+            if !window.maximized {
+                for (cls, dir) in [
+                    ("resize-handle resize-n", ResizeDir::N),
+                    ("resize-handle resize-s", ResizeDir::S),
+                    ("resize-handle resize-e", ResizeDir::E),
+                    ("resize-handle resize-w", ResizeDir::W),
+                    ("resize-handle resize-ne", ResizeDir::NE),
+                    ("resize-handle resize-nw", ResizeDir::NW),
+                    ("resize-handle resize-se", ResizeDir::SE),
+                    ("resize-handle resize-sw", ResizeDir::SW),
+                ] {
+                    div {
+                        class: "{cls}",
+                        onpointerdown: move |event| {
+                            event.stop_propagation();
+                            on_focus.call(window.id);
+                            let point = event.data.client_coordinates();
+                            on_resize_start.call((window.id, dir, point.x as f64, point.y as f64));
+                        },
+                    }
+                }
             }
         }
     }
@@ -434,36 +639,150 @@ fn WindowComponent(
 pub fn App() -> Element {
     let mut windows = use_signal(Vec::<DesktopWindow>::new);
     let mut next_id = use_signal(|| 1usize);
-    let mut dragging = use_signal(|| None::<(usize, f64, f64)>);
+    let mut next_z = use_signal(|| 10usize);
+    let mut interaction = use_signal(|| None::<Interaction>);
+
+    let mut bring_to_front = move |id: usize| {
+        let z = *next_z.read() + 1;
+        next_z.set(z);
+        if let Some(window) = windows.write().iter_mut().find(|w| w.id == id) {
+            window.z = z;
+        }
+    };
+
+    let mut toggle_maximize = move |id: usize| {
+        let mut wins = windows.write();
+        if let Some(window) = wins.iter_mut().find(|w| w.id == id) {
+            if window.maximized {
+                window.maximized = false;
+                if let Some((x, y, w, h)) = window.restore_rect.take() {
+                    window.x = x;
+                    window.y = y;
+                    window.w = w;
+                    window.h = h;
+                }
+            } else {
+                window.restore_rect = Some((window.x, window.y, window.w, window.h));
+                window.maximized = true;
+            }
+        }
+    };
 
     let mut launch = move |app_type: AppType| {
         let id = *next_id.read();
         next_id += 1;
+        let z = *next_z.read() + 1;
+        next_z.set(z);
+        let (vw, vh) = viewport_size();
+        let w = DEFAULT_WINDOW_WIDTH.min((vw - 32.0).max(MIN_WINDOW_WIDTH));
+        let h = DEFAULT_WINDOW_HEIGHT.min((vh - MENUBAR_HEIGHT - 32.0).max(MIN_WINDOW_HEIGHT));
         let offset = ((id - 1) % 5) as f64 * 32.0;
+        let x = (170.0 + offset).clamp(10.0, (vw - w - 10.0).max(10.0));
+        let y = (90.0 + offset).clamp(MENUBAR_HEIGHT + 10.0, (vh - h - 10.0).max(MENUBAR_HEIGHT + 10.0));
         windows.write().push(DesktopWindow {
             id,
             app_type,
-            x: 170.0 + offset,
-            y: 90.0 + offset,
+            x,
+            y,
+            w,
+            h,
+            z,
+            maximized: false,
+            restore_rect: None,
         });
     };
 
     rsx! {
         style { "{DESKTOP_CSS}" }
         div { class: "desktop",
-            onmousemove: move |event| {
-                if let Some((id, offset_x, offset_y)) = *dragging.read() {
-                    let point = event.data.client_coordinates();
-                    if let Some(window) =
-                        windows.write().iter_mut().find(|window| window.id == id)
-                    {
-                        window.x = (point.x as f64 - offset_x).max(0.0);
-                        window.y = (point.y as f64 - offset_y).max(46.0);
+            onpointermove: move |event| {
+                let Some(active) = *interaction.read() else {
+                    return;
+                };
+                let point = event.data.client_coordinates();
+                let mx = point.x as f64;
+                let my = point.y as f64;
+                let (vw, vh) = viewport_size();
+
+                match active {
+                    Interaction::Drag { id, offset_x, offset_y } => {
+                        let mut wins = windows.write();
+                        if let Some(window) = wins.iter_mut().find(|w| w.id == id) {
+                            if window.maximized {
+                                // Å dra i et maksimert vindu gjenoppretter det under pekeren
+                                let (_, _, rw, rh) = window
+                                    .restore_rect
+                                    .take()
+                                    .unwrap_or((window.x, window.y, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT));
+                                let ratio = if vw > 0.0 { (mx / vw).clamp(0.1, 0.9) } else { 0.5 };
+                                let new_x = (mx - rw * ratio).clamp(0.0, (vw - rw).max(0.0));
+                                let new_y = (my - 20.0).clamp(MENUBAR_HEIGHT, (vh - 42.0).max(MENUBAR_HEIGHT));
+                                window.maximized = false;
+                                window.w = rw;
+                                window.h = rh;
+                                window.x = new_x;
+                                window.y = new_y;
+                                drop(wins);
+                                interaction.set(Some(Interaction::Drag {
+                                    id,
+                                    offset_x: mx - new_x,
+                                    offset_y: my - new_y,
+                                }));
+                            } else {
+                                let max_x = (vw - 80.0).max(0.0);
+                                let min_x = -(window.w - 80.0).max(0.0);
+                                let max_y = (vh - 42.0).max(MENUBAR_HEIGHT);
+                                window.x = (mx - offset_x).clamp(min_x, max_x);
+                                window.y = (my - offset_y).clamp(MENUBAR_HEIGHT, max_y);
+                            }
+                        }
+                    }
+                    Interaction::Resize {
+                        id,
+                        dir,
+                        start_mouse_x,
+                        start_mouse_y,
+                        start_x,
+                        start_y,
+                        start_w,
+                        start_h,
+                    } => {
+                        let dx = mx - start_mouse_x;
+                        let dy = my - start_mouse_y;
+                        let mut x = start_x;
+                        let mut y = start_y;
+                        let mut w = start_w;
+                        let mut h = start_h;
+
+                        if matches!(dir, ResizeDir::E | ResizeDir::NE | ResizeDir::SE) {
+                            w = (start_w + dx).clamp(MIN_WINDOW_WIDTH, (vw - start_x).max(MIN_WINDOW_WIDTH));
+                        }
+                        if matches!(dir, ResizeDir::S | ResizeDir::SE | ResizeDir::SW) {
+                            h = (start_h + dy).clamp(MIN_WINDOW_HEIGHT, (vh - start_y).max(MIN_WINDOW_HEIGHT));
+                        }
+                        if matches!(dir, ResizeDir::W | ResizeDir::NW | ResizeDir::SW) {
+                            let max_left = start_x + start_w - MIN_WINDOW_WIDTH;
+                            x = (start_x + dx).clamp(0.0, max_left);
+                            w = start_w + (start_x - x);
+                        }
+                        if matches!(dir, ResizeDir::N | ResizeDir::NE | ResizeDir::NW) {
+                            let max_top = start_y + start_h - MIN_WINDOW_HEIGHT;
+                            y = (start_y + dy).clamp(MENUBAR_HEIGHT, max_top);
+                            h = start_h + (start_y - y);
+                        }
+
+                        if let Some(window) = windows.write().iter_mut().find(|win| win.id == id) {
+                            window.x = x;
+                            window.y = y;
+                            window.w = w;
+                            window.h = h;
+                        }
                     }
                 }
             },
-            onmouseup: move |_| dragging.set(None),
-            onmouseleave: move |_| dragging.set(None),
+            onpointerup: move |_| interaction.set(None),
+            onpointercancel: move |_| interaction.set(None),
+            onmouseleave: move |_| interaction.set(None),
             header { class: "desktop-menubar",
                 span { "MATS-OS" }
                 span { "V2.0 // Rust" }
@@ -508,11 +827,36 @@ pub fn App() -> Element {
             }
             for window in windows.read().iter().cloned() {
                 WindowComponent {
+                    key: "{window.id}",
                     window,
+                    on_focus: move |id| bring_to_front(id),
                     on_close: move |id| {
                         windows.write().retain(|item| item.id != id);
                     },
-                    on_drag_start: move |drag| dragging.set(Some(drag)),
+                    on_toggle_maximize: move |id| toggle_maximize(id),
+                    on_drag_start: move |(id, mx, my)| {
+                        if let Some(w) = windows.read().iter().find(|w| w.id == id) {
+                            interaction.set(Some(Interaction::Drag {
+                                id,
+                                offset_x: mx - w.x,
+                                offset_y: my - w.y,
+                            }));
+                        }
+                    },
+                    on_resize_start: move |(id, dir, mx, my)| {
+                        if let Some(w) = windows.read().iter().find(|w| w.id == id) {
+                            interaction.set(Some(Interaction::Resize {
+                                id,
+                                dir,
+                                start_mouse_x: mx,
+                                start_mouse_y: my,
+                                start_x: w.x,
+                                start_y: w.y,
+                                start_w: w.w,
+                                start_h: w.h,
+                            }));
+                        }
+                    },
                 }
             }
         }

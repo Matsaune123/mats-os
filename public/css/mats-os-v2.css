@@ -59,6 +59,15 @@
     opacity: .7;
 }
 
+.os2-launch-status {
+    min-height: 1.4em;
+    margin: 10px 0 0;
+    color: #bac8c5;
+    font-size: .85rem;
+}
+
+.os2-launch-status[data-state="error"] { color: #ffb4b4; }
+
 .os2-preview {
     position: relative;
     min-height: 170px;

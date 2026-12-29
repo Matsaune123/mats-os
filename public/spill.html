@@ -144,9 +144,11 @@
             if (moved) {
                 nextX = Math.max(20, Math.min(780, nextX));
                 nextY = Math.max(20, Math.min(480, nextY));
-                current.x = nextX;
-                current.y = nextY;
-                sendMessage({ type: 'movement', x: nextX, y: nextY, name: myName, color: myColor });
+                if (nextX !== current.x || nextY !== current.y) {
+                    current.x = nextX;
+                    current.y = nextY;
+                    sendMessage({ type: 'movement', x: nextX, y: nextY, name: myName, color: myColor });
+                }
             }
         }
 
@@ -166,6 +168,7 @@
                 const current = players[myPlayerId];
                 const nextX = Math.max(20, Math.min(780, current.x + dx));
                 const nextY = Math.max(20, Math.min(480, current.y + dy));
+                if (nextX === current.x && nextY === current.y) return;
                 current.x = nextX;
                 current.y = nextY;
                 sendMessage({ type: 'movement', x: nextX, y: nextY, name: myName, color: myColor });

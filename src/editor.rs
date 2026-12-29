@@ -7,8 +7,8 @@ pub fn TextEditor() -> Element {
     let mut split_view = use_signal(|| true);
 
     let rendered_html = use_memo(move || {
-        let text_val = text.read().clone();
-        let parser = Parser::new(&text_val);
+        let text_val = text.read();
+        let parser = Parser::new(text_val.as_str());
         let mut html_output = String::new();
         pulldown_cmark::html::push_html(&mut html_output, parser);
         html_output

@@ -110,6 +110,10 @@ impl Handler<SetPlayer> for ChatServer {
     type Result = ();
 
     fn handle(&mut self, msg: SetPlayer, _ctx: &mut Context<Self>) {
+        if self.players.get(&msg.player.id) == Some(&msg.player) {
+            return;
+        }
+
         self.players.insert(msg.player.id.clone(), msg.player);
 
         let serialized_players = match serde_json::json!({
@@ -159,7 +163,7 @@ struct LoginPayload {
     pass: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 struct Player {
     id: String,
     x: i32,
@@ -461,21 +465,21 @@ async fn newpost(
             *writing = true;
             true
         }
-        Err(_) => false,
+        Err(_) => {
+            return HttpResponse::InternalServerError().json(serde_json::json!({
+                "error": "Post storage lock unavailable"
+            }));
+        }
     };
 
     let posts_path = data.posts_path.clone();
     let post = payload.into_inner();
     let result = async move {
-        let content = match fs::read_to_string(&posts_path).await {
-            Ok(c) => c,
-            Err(_) => "[]".to_string(),
-        };
-
-        let mut posts: Vec<Post> = match serde_json::from_str(&content) {
-            Ok(p) => p,
-            Err(_) => Vec::new(),
-        };
+        let content = fs::read_to_string(&posts_path)
+            .await
+            .map_err(|error| format!("Could not read existing posts: {error}"))?;
+        let mut posts: Vec<Post> = serde_json::from_str(&content)
+            .map_err(|error| format!("Existing posts contain invalid JSON: {error}"))?;
 
         let new_post = Post {
             id: posts.len() + 1,
@@ -487,13 +491,28 @@ async fn newpost(
 
         posts.push(new_post.clone());
 
-        match serde_json::to_string_pretty(&posts) {
-            Ok(serialized) => match fs::write(&posts_path, serialized).await {
-                Ok(_) => Ok::<Post, ()>(new_post),
-                Err(_) => Err(()),
-            },
-            Err(_) => Err(()),
+        let serialized = serde_json::to_string_pretty(&posts)
+            .map_err(|error| format!("Could not serialize posts: {error}"))?;
+        let temporary_path = format!("{posts_path}.tmp");
+        if let Err(error) = fs::write(&temporary_path, serialized).await {
+            if let Err(cleanup_error) = fs::remove_file(&temporary_path).await {
+                if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                    eprintln!("Could not clean up temporary posts file: {cleanup_error}");
+                }
+            }
+            return Err(format!("Could not write temporary posts file: {error}"));
         }
+
+        if let Err(error) = fs::rename(&temporary_path, &posts_path).await {
+            if let Err(cleanup_error) = fs::remove_file(&temporary_path).await {
+                if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                    eprintln!("Could not clean up temporary posts file: {cleanup_error}");
+                }
+            }
+            return Err(format!("Could not replace posts file: {error}"));
+        }
+
+        Ok::<Post, String>(new_post)
     }
     .await;
 
@@ -505,9 +524,12 @@ async fn newpost(
 
     match result {
         Ok(p) => HttpResponse::Ok().json(serde_json::json!({"success": true, "post": p})),
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({
-            "error": "Server failure while writing to file"
-        })),
+        Err(error) => {
+            eprintln!("Failed to publish blog post: {error}");
+            HttpResponse::InternalServerError().json(serde_json::json!({
+                "error": "Server failure while writing to file"
+            }))
+        }
     }
 }
 
@@ -788,6 +810,46 @@ mod tests {
 
         assert_eq!(highscores.len(), 1);
         assert_eq!(highscores["mats"].score, 75);
+    }
+
+    #[actix_web::test]
+    async fn newpost_does_not_overwrite_invalid_posts_json() -> TestResult {
+        use actix_web::{http::StatusCode, test};
+
+        let path =
+            std::env::temp_dir().join(format!("mats-os-posts-{}.json", uuid::Uuid::new_v4()));
+        let original_content = "{invalid json";
+        std::fs::write(&path, original_content)?;
+
+        let mut sessions = HashMap::new();
+        sessions.insert("test-session".to_string(), true);
+        let state = AppState {
+            sessions: Arc::new(Mutex::new(sessions)),
+            is_writing: Arc::new(Mutex::new(false)),
+            posts_path: path.to_string_lossy().to_string(),
+            highscores: Arc::new(Mutex::new(HashMap::new())),
+            highscores_path: String::new(),
+            chat_addr: ChatServer::new().start(),
+        };
+        let app =
+            test::init_service(App::new().app_data(web::Data::new(state)).service(newpost)).await;
+
+        let request = test::TestRequest::post()
+            .uri("/api/newpost")
+            .cookie(Cookie::new("session", "test-session"))
+            .set_json(serde_json::json!({
+                "title": "Test",
+                "date": "2026-12-29",
+                "timestamp": "1798560000",
+                "content": "Post content"
+            }))
+            .to_request();
+        let response = test::call_service(&app, request).await;
+
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(std::fs::read_to_string(&path)?, original_content);
+        std::fs::remove_file(path)?;
+        Ok(())
     }
 
     #[actix_web::test]

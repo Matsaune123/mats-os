@@ -1,1 +1,1 @@
-// sorry ai at jeg spiste koden og dret ut igjen rust koden 
+// The desktop is implemented in Rust/Dioxus and loaded from index.html as WebAssembly.

@@ -47,7 +47,7 @@ const DESKTOP_CSS: &str = r#"
     }
     .desktop-menubar {
         position: relative;
-        z-index: 20;
+        z-index: 2147483647;
         height: 46px;
         display: flex;
         align-items: center;
@@ -63,9 +63,22 @@ const DESKTOP_CSS: &str = r#"
     .desktop-menubar span:first-child {
         text-shadow: 0 0 10px rgba(0, 255, 102, 0.45);
     }
-    .desktop-menubar span:last-child {
+    .desktop-menubar span:nth-child(2) {
         color: var(--desktop-text-dim);
         font-size: 11px;
+    }
+    .desktop-exit {
+        padding: 6px 10px;
+        border: 1px solid var(--desktop-border);
+        border-radius: 4px;
+        color: var(--desktop-text);
+        font-size: 11px;
+        text-decoration: none;
+    }
+    .desktop-exit:hover, .desktop-exit:focus-visible {
+        border-color: var(--desktop-accent);
+        color: var(--desktop-accent);
+        outline: none;
     }
     .desktop-icons {
         position: absolute;
@@ -74,6 +87,45 @@ const DESKTOP_CSS: &str = r#"
         display: flex;
         flex-direction: column;
         gap: 8px;
+    }
+    .desktop-taskbar {
+        position: absolute;
+        z-index: 2147483647;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        height: 50px;
+        padding: 5px 10px;
+        overflow-x: auto;
+        border-top: 1px solid var(--desktop-border);
+        background: rgba(17, 24, 39, 0.96);
+    }
+    .window-task-button {
+        flex: 0 1 180px;
+        min-width: 72px;
+        max-width: 180px;
+        height: 36px;
+        padding: 0 10px;
+        overflow: hidden;
+        border: 1px solid var(--desktop-border);
+        border-radius: 4px;
+        background: rgba(0, 255, 102, 0.07);
+        color: var(--desktop-text);
+        font: inherit;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .window-task-button.is-minimized {
+        opacity: 0.65;
+        background: transparent;
+    }
+    .window-task-button:focus-visible {
+        outline: 2px solid var(--desktop-accent);
+        outline-offset: 2px;
     }
     .desktop-app {
         width: 92px;
@@ -130,13 +182,18 @@ const DESKTOP_CSS: &str = r#"
         color: var(--desktop-text);
         box-shadow: 0 0 24px rgba(0, 255, 102, 0.12), 0 18px 50px rgba(0, 0, 0, 0.55);
         z-index: 10;
-        }
+        animation: desktop-window-open 0.16s ease-out both;
+    }
+    .desktop-window.is-closing {
+        pointer-events: none;
+        animation: desktop-window-close 0.12s ease-in both;
+    }
     .desktop-window.is-maximized {
         left: 0 !important;
         top: 46px !important;
         width: 100vw !important;
-        height: calc(100vh - 46px) !important;
-        height: calc(100dvh - 46px) !important;
+        height: calc(100vh - 96px) !important;
+        height: calc(100dvh - 96px) !important;
         border-radius: 0;
         border-left: none;
         border-right: none;
@@ -213,6 +270,15 @@ const DESKTOP_CSS: &str = r#"
         border-right-color: transparent;
         border-bottom-color: transparent;
     }
+    .window-minimize::before {
+        content: "";
+        position: absolute;
+        top: 10px;
+        left: 6px;
+        width: 10px;
+        height: 2px;
+        background: currentColor;
+    }
     .window-close::before,
     .window-close::after {
         content: "";
@@ -285,27 +351,40 @@ const DESKTOP_CSS: &str = r#"
             padding: 0 12px;
         }
         .desktop-icons {
-            top: auto;
+            top: 52px;
             right: 10px;
-            bottom: 12px;
+            bottom: auto;
             left: 10px;
             flex-direction: row;
-            justify-content: center;
+            justify-content: flex-start;
             gap: 4px;
             padding: 6px;
+            overflow-x: auto;
             border: 1px solid rgba(0, 255, 102, 0.3);
             border-radius: 6px;
             background: rgba(17, 24, 39, 0.94);
         }
         .desktop-app {
-            width: min(92px, 30vw);
-            min-height: 76px;
+            flex: 0 0 min(82px, 25vw);
+            width: min(82px, 25vw);
+            min-height: 68px;
             padding: 7px 3px;
         }
+        .desktop-taskbar {
+            gap: 4px;
+            padding: 5px;
+        }
+        .window-task-button {
+            flex: 0 0 auto;
+            min-width: 72px;
+            max-width: 120px;
+            padding: 0 7px;
+            font-size: 10px;
+        }
         .desktop-window {
-            top: 56px;
+            top: 150px;
             right: 10px;
-            bottom: 10px;
+            bottom: 58px;
             left: 10px;
             display: flex;
             width: auto;
@@ -362,9 +441,23 @@ const DESKTOP_CSS: &str = r#"
     .calc-btn-op:hover {
         background: #00cc55;
     }
+    @keyframes desktop-window-open {
+        from { opacity: 0; transform: translateY(7px) scale(0.985); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes desktop-window-close {
+        from { opacity: 1; transform: scale(1); }
+        to { opacity: 0; transform: scale(0.98); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .desktop-window { animation-duration: 1ms; }
+        .desktop-window.is-closing { animation-duration: 1ms; }
+        .desktop-app { transition: none; }
+    }
 "#;
 
 const MENUBAR_HEIGHT: f64 = 46.0;
+const TASKBAR_HEIGHT: f64 = 50.0;
 const MIN_WINDOW_WIDTH: f64 = 280.0;
 const MIN_WINDOW_HEIGHT: f64 = 180.0;
 const DEFAULT_WINDOW_WIDTH: f64 = 540.0;
@@ -465,6 +558,8 @@ struct DesktopWindow {
     h: f64,
     z: usize,
     maximized: bool,
+    minimized: bool,
+    closing: bool,
     restore_rect: Option<(f64, f64, f64, f64)>,
 }
 #[component]
@@ -501,17 +596,21 @@ pub fn ThemeManager() -> Element {
 fn WindowComponent(
     window: DesktopWindow,
     on_focus: EventHandler<usize>,
-    on_close: EventHandler<usize>,
+    on_minimize: EventHandler<usize>,
+    on_close_start: EventHandler<usize>,
+    on_close_finish: EventHandler<usize>,
     on_toggle_maximize: EventHandler<usize>,
     on_drag_start: EventHandler<(usize, f64, f64)>,
     on_resize_start: EventHandler<(usize, ResizeDir, f64, f64)>,
 ) -> Element {
     let mut input = use_signal(|| String::new());
-    let win_class = if window.maximized {
-        "desktop-window is-maximized"
-    } else {
-        "desktop-window"
+    let win_class = match (window.maximized, window.closing) {
+        (true, true) => "desktop-window is-maximized is-closing",
+        (true, false) => "desktop-window is-maximized",
+        (false, true) => "desktop-window is-closing",
+        (false, false) => "desktop-window",
     };
+    let is_closing = window.closing;
     let max_class = if window.maximized {
         "window-btn window-maximize is-restoring"
     } else {
@@ -526,8 +625,15 @@ fn WindowComponent(
     rsx! {
         div {
             class: "{win_class}",
+            role: "dialog",
+            aria_label: "{window.app_type.title()}",
             style: "--window-x: {window.x}px; --window-y: {window.y}px; --window-w: {window.w}px; --window-h: {window.h}px; z-index: {window.z};",
             onpointerdown: move |_| on_focus.call(window.id),
+            onanimationend: move |_| {
+                if is_closing {
+                    on_close_finish.call(window.id);
+                }
+            },
             div {
                 class: "window-titlebar",
                 ondoubleclick: move |_| on_toggle_maximize.call(window.id),
@@ -545,16 +651,31 @@ fn WindowComponent(
                     onpointerdown: move |event| event.stop_propagation(),
                     ondoubleclick: move |event| event.stop_propagation(),
                     button {
+                        class: "window-btn window-minimize",
+                        aria_label: "Minimer vindu",
+                        title: "Minimer vindu",
+                        onclick: move |_| {
+                            on_focus.call(window.id);
+                            on_minimize.call(window.id);
+                        },
+                    }
+                    button {
                         class: "{max_class}",
                         aria_label: "{max_label}",
                         title: "{max_label}",
-                        onclick: move |_| on_toggle_maximize.call(window.id),
+                        onclick: move |_| {
+                            on_focus.call(window.id);
+                            on_toggle_maximize.call(window.id);
+                        },
                     }
                 button {
                         class: "window-btn window-close",
                         aria_label: "Lukk vindu",
                         title: "Lukk vindu",
-                        onclick: move |_| on_close.call(window.id),
+                        onclick: move |_| {
+                            on_focus.call(window.id);
+                            on_close_start.call(window.id);
+                        },
                 }
                 }
             }
@@ -597,12 +718,14 @@ fn WindowComponent(
                     },
                     AppType::SystemMonitor => rsx! {
                         h2 { "Systemstatus" }
-                        p { "Rust/Dioxus WebAssembly" }
-                        p { "Aktivt backend: Actix-Web" }
+                        p { "MATS-OS kjører som en nettleserbasert Rust/WASM-app." }
+                        p { "Backend-status er ikke kontrollert fra denne appen." }
+                        p { "Oppetid og ressursmålinger er ikke tilgjengelige." }
                     },
                     AppType::FileExplorer => rsx! {
                         h2 { "Filutforsker" }
-                        p { "Virtuelle filer kommer her." }
+                        p { "Filutforskeren er ikke tilgjengelig ennå." }
+                        p { "Denne appen kan ikke åpne filer fra enheten eller serveren." }
                     },
                     AppType::TextEditor => rsx! { TextEditor {} },
                     AppType::Terminal => rsx! { Terminal {} },
@@ -675,10 +798,14 @@ pub fn App() -> Element {
         next_z.set(z);
         let (vw, vh) = viewport_size();
         let w = DEFAULT_WINDOW_WIDTH.min((vw - 32.0).max(MIN_WINDOW_WIDTH));
-        let h = DEFAULT_WINDOW_HEIGHT.min((vh - MENUBAR_HEIGHT - 32.0).max(MIN_WINDOW_HEIGHT));
+        let h = DEFAULT_WINDOW_HEIGHT
+            .min((vh - MENUBAR_HEIGHT - TASKBAR_HEIGHT - 32.0).max(MIN_WINDOW_HEIGHT));
         let offset = ((id - 1) % 5) as f64 * 32.0;
         let x = (170.0 + offset).clamp(10.0, (vw - w - 10.0).max(10.0));
-        let y = (90.0 + offset).clamp(MENUBAR_HEIGHT + 10.0, (vh - h - 10.0).max(MENUBAR_HEIGHT + 10.0));
+        let y = (90.0 + offset).clamp(
+            MENUBAR_HEIGHT + 10.0,
+            (vh - h - TASKBAR_HEIGHT - 10.0).max(MENUBAR_HEIGHT + 10.0),
+        );
         windows.write().push(DesktopWindow {
             id,
             app_type,
@@ -688,6 +815,8 @@ pub fn App() -> Element {
             h,
             z,
             maximized: false,
+            minimized: false,
+            closing: false,
             restore_rect: None,
         });
     };
@@ -716,7 +845,10 @@ pub fn App() -> Element {
                                     .unwrap_or((window.x, window.y, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT));
                                 let ratio = if vw > 0.0 { (mx / vw).clamp(0.1, 0.9) } else { 0.5 };
                                 let new_x = (mx - rw * ratio).clamp(0.0, (vw - rw).max(0.0));
-                                let new_y = (my - 20.0).clamp(MENUBAR_HEIGHT, (vh - 42.0).max(MENUBAR_HEIGHT));
+                                let new_y = (my - 20.0).clamp(
+                                    MENUBAR_HEIGHT,
+                                    (vh - TASKBAR_HEIGHT - 42.0).max(MENUBAR_HEIGHT),
+                                );
                                 window.maximized = false;
                                 window.w = rw;
                                 window.h = rh;
@@ -731,7 +863,7 @@ pub fn App() -> Element {
                             } else {
                                 let max_x = (vw - 80.0).max(0.0);
                                 let min_x = -(window.w - 80.0).max(0.0);
-                                let max_y = (vh - 42.0).max(MENUBAR_HEIGHT);
+                                let max_y = (vh - TASKBAR_HEIGHT - 42.0).max(MENUBAR_HEIGHT);
                                 window.x = (mx - offset_x).clamp(min_x, max_x);
                                 window.y = (my - offset_y).clamp(MENUBAR_HEIGHT, max_y);
                             }
@@ -758,7 +890,10 @@ pub fn App() -> Element {
                             w = (start_w + dx).clamp(MIN_WINDOW_WIDTH, (vw - start_x).max(MIN_WINDOW_WIDTH));
                         }
                         if matches!(dir, ResizeDir::S | ResizeDir::SE | ResizeDir::SW) {
-                            h = (start_h + dy).clamp(MIN_WINDOW_HEIGHT, (vh - start_y).max(MIN_WINDOW_HEIGHT));
+                            h = (start_h + dy).clamp(
+                                MIN_WINDOW_HEIGHT,
+                                (vh - TASKBAR_HEIGHT - start_y).max(MIN_WINDOW_HEIGHT),
+                            );
                         }
                         if matches!(dir, ResizeDir::W | ResizeDir::NW | ResizeDir::SW) {
                             let max_left = start_x + start_w - MIN_WINDOW_WIDTH;
@@ -786,6 +921,7 @@ pub fn App() -> Element {
             header { class: "desktop-menubar",
                 span { "MATS-OS" }
                 span { "V2.0 // Rust" }
+                a { class: "desktop-exit", href: "/", "Exit desktop" }
             }
             nav { class: "desktop-icons", aria_label: "Program",
                 button {
@@ -825,12 +961,51 @@ pub fn App() -> Element {
                     span { "Innstillinger" }
                 }
             }
-            for window in windows.read().iter().cloned() {
+            nav { class: "desktop-taskbar", aria_label: "Åpne vinduer",
+                for window in windows.read().iter().filter(|window| !window.closing).cloned() {
+                    {
+                        let task_class = if window.minimized {
+                            "window-task-button is-minimized"
+                        } else {
+                            "window-task-button"
+                        };
+                        let id = window.id;
+                        rsx! {
+                            button {
+                                key: "task-{id}",
+                                class: "{task_class}",
+                                aria_label: "Vis {window.app_type.title()}",
+                                aria_pressed: "{!window.minimized}",
+                                onclick: move |_| {
+                                    if let Some(item) = windows.write().iter_mut().find(|item| item.id == id) {
+                                        item.minimized = false;
+                                    }
+                                    bring_to_front(id);
+                                },
+                                "{window.app_type.title()}"
+                            }
+                        }
+                    }
+                }
+            }
+            for window in windows.read().iter().filter(|window| !window.minimized).cloned() {
                 WindowComponent {
                     key: "{window.id}",
                     window,
                     on_focus: move |id| bring_to_front(id),
-                    on_close: move |id| {
+                    on_minimize: move |id| {
+                        if let Some(window) = windows.write().iter_mut().find(|window| window.id == id) {
+                            window.minimized = true;
+                        }
+                        interaction.set(None);
+                    },
+                    on_close_start: move |id| {
+                        if let Some(window) = windows.write().iter_mut().find(|window| window.id == id) {
+                            window.closing = true;
+                        }
+                        interaction.set(None);
+                    },
+                    on_close_finish: move |id| {
                         windows.write().retain(|item| item.id != id);
                     },
                     on_toggle_maximize: move |id| toggle_maximize(id),

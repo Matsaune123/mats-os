@@ -141,26 +141,58 @@ Innlegg har følgende struktur:
 
 ## Utvikling
 
-Sjekk at prosjektet bygger:
+Start backend-serveren lokalt:
 
 ```bash
-cargo check
+cargo run --release --features backend
 ```
 
-Bygg en produksjonsversjon:
+Bygg WASM-modulen for MATS-OS 2.0. `wasm-pack` lager JavaScript-modulen som siden laster fra `public/pkg/mats_os.js`; en vanlig `cargo build --target wasm32-unknown-unknown` lager ikke denne JavaScript-glue-koden.
 
-```bash
+På Windows med PowerShell:
+
+```powershell
+rustup target add wasm32-unknown-unknown
+if ($LASTEXITCODE -ne 0) { throw "Rust target failed" }
+
+cargo install wasm-pack --locked
+if ($LASTEXITCODE -ne 0) { throw "wasm-pack install failed" }
+
+wasm-pack build --target web --out-dir public/pkg --out-name mats_os
+if ($LASTEXITCODE -ne 0) { throw "WASM build failed" }
+
+if (-not (Test-Path "public/pkg/mats_os.js" -PathType Leaf)) {
+    throw "JavaScript file missing"
+}
+if ((Get-Item "public/pkg/mats_os.js").Length -eq 0) {
+    throw "JavaScript file is empty"
+}
+
 cargo build --release --features backend --bin mats_os_server
+if ($LASTEXITCODE -ne 0) { throw "Backend build failed" }
 ```
 
-Rust sin dokumentasjonsserver kan bygges og åpnes lokalt med:
+Det er også mulig å bygge WASM-binærfila direkte med Cargo:
 
 ```bash
-cargo doc
-cargo run --release --features backend --bin mats_os_server
+cargo build --target wasm32-unknown-unknown --release --no-default-features -p mats_os
 ```
 
-Dokumentasjonen blir eksponert via `/docs` når den finnes under `target/doc`.
+Denne kommandoen erstatter ikke `wasm-pack build` når du vil kjøre desktop-modulen fra nettsiden.
+
+Rust-dokumentasjonen kan bygges med `cargo doc` og åpnes fra `target/doc/mats_os/index.html`. Serveren har foreløpig ingen `/docs`-route.
+
+## TODO og fremtidige forbedringer
+
+- [ ] Sett inn en gyldig Google Maps/Places API-nøkkel i miljøkonfigurasjonen.
+- [ ] Flytt Google API-nøkler fra `public/maps.html` og `public/places.html` til server-/miljøkonfigurasjon slik at nøkler ikke blir synlige i nettleseren.
+- [ ] Legg til en backend-proxy for Google Places og Weather Maps hvis API-nøklene skal brukes i produksjon.
+- [ ] Implementer funksjonell filutforsker i MATS-OS 2.0. Den må vise forhåndsbestemte filer eller backend-endepunkter, ikke lokale brukerfiler eller intern serverstruktur.
+- [ ] Hold `highscores.json` på persistent lagring i Render eller erstatt filbasert lagring med en database.
+- [ ] Legg til testing av alle API-endepunkter, inntastingsvalidering og innloggings-/økthåndtering.
+- [ ] Legg til en web-rute for Rust-dokumentasjonen hvis den skal være tilgjengelig fra den publiserte nettsiden.
+- [ ] Vurder HTTPS-beskyttede og miljøspesifikke admin-opplysninger i produksjon.
+- [ ] Vurder å begrense eller autentisere scoreinnsending, siden høgscorebrukernavn foreløpig bare er identifikatorer og ikke kontoer.
 
 ## Om prosjektet
 

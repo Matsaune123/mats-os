@@ -3,6 +3,12 @@ use wasm_bindgen::prelude::*;
 use crate::editor::TextEditor;
 use crate::terminal::Terminal;
 
+mod apps;
+mod persistence;
+
+use apps::{app_for_query, app_matches, FileExplorer, GameHub, NotesApp, SystemMonitor, TasksApp, ThemeManager};
+use persistence::{load_setting, restore_windows, save_value, save_windows};
+
 const DESKTOP_CSS: &str = r#"
     :root {
         --accent-color: #00ff66;
@@ -66,6 +72,11 @@ const DESKTOP_CSS: &str = r#"
     .desktop-menubar span:nth-child(2) {
         color: var(--desktop-text-dim);
         font-size: 11px;
+    }
+    .desktop-launcher-hint {
+        margin: 0 0 6px 2px;
+        color: var(--desktop-text-dim);
+        font-size: 10px;
     }
     .desktop-exit {
         padding: 6px 10px;
@@ -298,7 +309,7 @@ const DESKTOP_CSS: &str = r#"
         min-height: 0;
         overflow: auto;
         padding: 22px;
-        font-size: 13px;
+        font-size: var(--desktop-font-size, 13px);
         line-height: 1.6;
         border-radius: 0 0 5px 5px;
         user-select: text;
@@ -441,6 +452,79 @@ const DESKTOP_CSS: &str = r#"
     .calc-btn-op:hover {
         background: #00cc55;
     }
+    .desktop[data-wallpaper="dusk"] {
+        --desktop-bg: #17111c;
+        background-image: radial-gradient(ellipse at 70% 20%, #35243c, #17111c 68%);
+    }
+    .desktop[data-wallpaper="ocean"] {
+        --desktop-bg: #0b1722;
+        background-image: radial-gradient(ellipse at 70% 20%, #163c52, #0b1722 68%);
+    }
+    .desktop[data-wallpaper="plain"] {
+        background-image: none;
+    }
+    .desktop-launcher {
+        box-sizing: border-box;
+        width: 160px;
+        margin: 0 0 4px;
+        padding: 7px 9px;
+        border: 1px solid var(--desktop-border);
+        border-radius: 4px;
+        background: var(--desktop-surface);
+        color: var(--desktop-text);
+        font: inherit;
+    }
+    .desktop-status {
+        flex: 1;
+        min-width: 0;
+        margin: 0 12px;
+        overflow: hidden;
+        color: var(--desktop-text-dim);
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .desktop-editor {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 150px;
+        resize: vertical;
+        padding: 10px;
+        border: 1px solid var(--desktop-border);
+        border-radius: 4px;
+        background: #0a0e17;
+        color: var(--desktop-text);
+        font: inherit;
+    }
+    .desktop-file-list {
+        display: grid;
+        gap: 8px;
+        padding: 0;
+        list-style: none;
+    }
+    .desktop-file-list a {
+        color: var(--desktop-accent);
+    }
+    .desktop-action {
+        margin: 8px 8px 8px 0;
+        padding: 7px 10px;
+        border: 1px solid var(--desktop-border);
+        border-radius: 4px;
+        background: #1f2937;
+        color: var(--desktop-text);
+        cursor: pointer;
+    }
+    .desktop-action:focus-visible {
+        outline: 2px solid var(--desktop-accent);
+        outline-offset: 2px;
+    }
+    .desktop-game-frame {
+        width: 100%;
+        height: 100%;
+        min-height: 240px;
+        border: 1px solid var(--desktop-border);
+        background: #fff;
+    }
     @keyframes desktop-window-open {
         from { opacity: 0; transform: translateY(7px) scale(0.985); }
         to { opacity: 1; transform: translateY(0) scale(1); }
@@ -462,6 +546,7 @@ const MIN_WINDOW_WIDTH: f64 = 280.0;
 const MIN_WINDOW_HEIGHT: f64 = 180.0;
 const DEFAULT_WINDOW_WIDTH: f64 = 540.0;
 const DEFAULT_WINDOW_HEIGHT: f64 = 380.0;
+const MAX_RESTORED_WINDOWS: usize = 12;
 
 fn viewport_size() -> (f64, f64) {
                     if let Some(window) = web_sys::window() {
@@ -502,6 +587,9 @@ enum AppType {
     TextEditor,
     Terminal,
     ThemeManager,
+    Notes,
+    Tasks,
+    Games,
 }
 
 impl AppType {
@@ -513,7 +601,39 @@ impl AppType {
             Self::TextEditor => "MATS Editor",
             Self::Terminal => "MATS-SH",
             Self::ThemeManager => "Innstillinger",
+            Self::Notes => "Notater",
+            Self::Tasks => "Oppgaver",
+            Self::Games => "Spill",
         }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Calculator => "calculator",
+            Self::SystemMonitor => "system",
+            Self::FileExplorer => "files",
+            Self::TextEditor => "editor",
+            Self::Terminal => "terminal",
+            Self::ThemeManager => "settings",
+            Self::Notes => "notes",
+            Self::Tasks => "tasks",
+            Self::Games => "games",
+        }
+    }
+
+    fn from_key(key: &str) -> Option<Self> {
+        Some(match key {
+            "calculator" => Self::Calculator,
+            "system" => Self::SystemMonitor,
+            "files" => Self::FileExplorer,
+            "editor" => Self::TextEditor,
+            "terminal" => Self::Terminal,
+            "settings" => Self::ThemeManager,
+            "notes" => Self::Notes,
+            "tasks" => Self::Tasks,
+            "games" => Self::Games,
+            _ => return None,
+        })
     }
 }
 
@@ -563,38 +683,12 @@ struct DesktopWindow {
     restore_rect: Option<(f64, f64, f64, f64)>,
 }
 #[component]
-pub fn ThemeManager() -> Element {
-    rsx! {
-                        div { class: "theme-manager",
-                            h2 { "Innstillinger" }
-                            p { "Velg aksentfarge:" }
-                            div {
-                                button { class: "color-swatch", style: "background: #00ff66;", onclick: move |_| {
-                    if let Some(window) = web_sys::window() {
-                        if let Some(document) = window.document() {
-                            if let Some(root) = document.document_element() {
-                                let _ = root.set_attribute("style", "--accent-color: #00ff66; --desktop-accent: #00ff66;");
-                            }
-                        }
-                    }
-                                }}
-                                button { class: "color-swatch", style: "background: #0000ff;", onclick: move |_| {
-                    if let Some(window) = web_sys::window() {
-                        if let Some(document) = window.document() {
-                            if let Some(root) = document.document_element() {
-                                let _ = root.set_attribute("style", "--accent-color: #0000ff; --desktop-accent: #0000ff;");
-                            }
-                        }
-                }
-                }}
-        }
-    }
-}
-}
-
-#[component]
 fn WindowComponent(
     window: DesktopWindow,
+    accent: String,
+    wallpaper: String,
+    font_size: String,
+    on_settings: EventHandler<(String, String)>,
     on_focus: EventHandler<usize>,
     on_minimize: EventHandler<usize>,
     on_close_start: EventHandler<usize>,
@@ -716,20 +810,21 @@ fn WindowComponent(
 }
 }
                     },
-                    AppType::SystemMonitor => rsx! {
-                        h2 { "Systemstatus" }
-                        p { "MATS-OS kjører som en nettleserbasert Rust/WASM-app." }
-                        p { "Backend-status er ikke kontrollert fra denne appen." }
-                        p { "Oppetid og ressursmålinger er ikke tilgjengelige." }
-                    },
-                    AppType::FileExplorer => rsx! {
-                        h2 { "Filutforsker" }
-                        p { "Filutforskeren er ikke tilgjengelig ennå." }
-                        p { "Denne appen kan ikke åpne filer fra enheten eller serveren." }
-                    },
+                    AppType::SystemMonitor => rsx! { SystemMonitor {} },
+                    AppType::FileExplorer => rsx! { FileExplorer {} },
                     AppType::TextEditor => rsx! { TextEditor {} },
                     AppType::Terminal => rsx! { Terminal {} },
-                    AppType::ThemeManager => rsx! { ThemeManager {} },
+                    AppType::ThemeManager => rsx! {
+                        ThemeManager {
+                            accent: accent.clone(),
+                            wallpaper: wallpaper.clone(),
+                            font_size: font_size.clone(),
+                            on_change: on_settings.clone(),
+                        }
+                    },
+                    AppType::Notes => rsx! { NotesApp {} },
+                    AppType::Tasks => rsx! { TasksApp {} },
+                    AppType::Games => rsx! { GameHub {} },
                 }
             }
             if !window.maximized {
@@ -760,10 +855,30 @@ fn WindowComponent(
 
 #[component]
 pub fn App() -> Element {
-    let mut windows = use_signal(Vec::<DesktopWindow>::new);
-    let mut next_id = use_signal(|| 1usize);
-    let mut next_z = use_signal(|| 10usize);
+    let (restored_windows, restore_error) = match restore_windows() {
+        Ok(windows) => (windows, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let next_id_value = restored_windows.iter().map(|window| window.id).max().unwrap_or(0) + 1;
+    let next_z_value = restored_windows.iter().map(|window| window.z).max().unwrap_or(10);
+    let (accent_value, accent_error) = load_setting("mats-os-accent", "#00ff66", &["#00ff66", "#62cfff", "#ff79c6", "#ffc857"]);
+    let (wallpaper_value, wallpaper_error) = load_setting("mats-os-wallpaper", "default", &["default", "dusk", "ocean", "plain"]);
+    let (font_size_value, font_size_error) = load_setting("mats-os-font-size", "14px", &["12px", "14px", "16px"]);
+    let initial_error = restore_error
+        .or(accent_error)
+        .or(wallpaper_error)
+        .or(font_size_error);
+    let mut windows = use_signal(|| restored_windows);
+    let mut next_id = use_signal(|| next_id_value);
+    let mut next_z = use_signal(|| next_z_value);
     let mut interaction = use_signal(|| None::<Interaction>);
+    let mut notice = use_signal(|| {
+        initial_error.unwrap_or_else(|| "Arbeidsområdet er klart.".to_string())
+    });
+    let mut accent = use_signal(|| accent_value);
+    let mut wallpaper = use_signal(|| wallpaper_value);
+    let mut font_size = use_signal(|| font_size_value);
+    let mut app_filter = use_signal(String::new);
 
     let mut bring_to_front = move |id: usize| {
         let z = *next_z.read() + 1;
@@ -789,9 +904,17 @@ pub fn App() -> Element {
                 window.maximized = true;
             }
         }
+        notice.set(match save_windows(&windows.read()) {
+            Ok(()) => "Vinduets størrelse er lagret.".to_string(),
+            Err(error) => format!("Kunne ikke lagre vinduet: {error}"),
+        });
     };
 
     let mut launch = move |app_type: AppType| {
+        if windows.read().len() >= MAX_RESTORED_WINDOWS {
+            notice.set(format!("Maksimalt {MAX_RESTORED_WINDOWS} vinduer. Lukk et vindu først."));
+            return;
+        }
         let id = *next_id.read();
         next_id += 1;
         let z = *next_z.read() + 1;
@@ -819,11 +942,18 @@ pub fn App() -> Element {
             closing: false,
             restore_rect: None,
         });
+        notice.set(match save_windows(&windows.read()) {
+            Ok(()) => format!("{} åpnet.", app_type.title()),
+            Err(error) => format!("{} åpnet, men kunne ikke lagre arbeidsområdet: {error}", app_type.title()),
+        });
     };
 
     rsx! {
         style { "{DESKTOP_CSS}" }
-        div { class: "desktop",
+        div {
+            class: "desktop",
+            data_wallpaper: "{wallpaper}",
+            style: "--accent-color: {accent}; --desktop-font-size: {font_size};",
             onpointermove: move |event| {
                 let Some(active) = *interaction.read() else {
                     return;
@@ -915,50 +1045,85 @@ pub fn App() -> Element {
                     }
                 }
             },
-            onpointerup: move |_| interaction.set(None),
+            onpointerup: move |_| {
+                if interaction.read().is_some() {
+                    interaction.set(None);
+                    notice.set(match save_windows(&windows.read()) {
+                        Ok(()) => "Vindusplasseringen er lagret.".to_string(),
+                        Err(error) => format!("Kunne ikke lagre vinduet: {error}"),
+                    });
+                }
+            },
             onpointercancel: move |_| interaction.set(None),
             onmouseleave: move |_| interaction.set(None),
             header { class: "desktop-menubar",
                 span { "MATS-OS" }
                 span { "V2.0 // Rust" }
+                span { class: "desktop-status", role: "status", aria_live: "polite", "{notice}" }
                 a { class: "desktop-exit", href: "/", "Exit desktop" }
             }
             nav { class: "desktop-icons", aria_label: "Program",
-                button {
-                    class: "desktop-app",
-                    onclick: move |_| launch(AppType::Calculator),
-                    span { class: "desktop-app-icon", "1" }
-                    span { "Kalkulator" }
+                input {
+                    class: "desktop-launcher",
+                    aria_label: "Søk etter apper",
+                    placeholder: "Søk apper…",
+                    value: "{app_filter}",
+                    oninput: move |event| app_filter.set(event.value()),
+                    onkeydown: move |event| {
+                        if event.key() == "Enter" {
+                            if let Some(app) = app_for_query(&app_filter.read()) {
+                                launch(app);
+                            } else {
+                                notice.set("Fant ingen app med det navnet. Søk eller velg en app under.".to_string());
+                            }
+                        }
+                    },
                 }
-                button {
-                    class: "desktop-app",
-                    onclick: move |_| launch(AppType::SystemMonitor),
-                    span { class: "desktop-app-icon", "S" }
-                    span { "System" }
+                small { class: "desktop-launcher-hint", "Søk og trykk Enter for å åpne" }
+                if app_matches(&app_filter.read(), "Kalkulator") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::Calculator),
+                        span { class: "desktop-app-icon", "1" } span { "Kalkulator" }
+                    }
                 }
-                button {
-                    class: "desktop-app",
-                    onclick: move |_| launch(AppType::FileExplorer),
-                    span { class: "desktop-app-icon", "F" }
-                    span { "Filer" }
+                if app_matches(&app_filter.read(), "System") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::SystemMonitor),
+                        span { class: "desktop-app-icon", "S" } span { "System" }
+                    }
                 }
-                button {
-                    class: "desktop-app",
-                    onclick: move |_| launch(AppType::TextEditor),
-                    span { class: "desktop-app-icon", "T" }
-                    span { "Editor" }
+                if app_matches(&app_filter.read(), "Filer") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::FileExplorer),
+                        span { class: "desktop-app-icon", "F" } span { "Filer" }
+                    }
                 }
-                button {
-                    class: "desktop-app",
-                    onclick: move |_| launch(AppType::Terminal),
-                    span { class: "desktop-app-icon", ">_" }
-                    span { "Terminal" }
+                if app_matches(&app_filter.read(), "Editor") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::TextEditor),
+                        span { class: "desktop-app-icon", "T" } span { "Editor" }
+                    }
                 }
-                button {
-                    class: "desktop-app",
-                    onclick: move |_| launch(AppType::ThemeManager),
-                    span { class: "desktop-app-icon", "I" }
-                    span { "Innstillinger" }
+                if app_matches(&app_filter.read(), "Terminal") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::Terminal),
+                        span { class: "desktop-app-icon", ">_" } span { "Terminal" }
+                    }
+                }
+                if app_matches(&app_filter.read(), "Innstillinger") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::ThemeManager),
+                        span { class: "desktop-app-icon", "I" } span { "Innstillinger" }
+                    }
+                }
+                if app_matches(&app_filter.read(), "Notater") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::Notes),
+                        span { class: "desktop-app-icon", "N" } span { "Notater" }
+                    }
+                }
+                if app_matches(&app_filter.read(), "Oppgaver") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::Tasks),
+                        span { class: "desktop-app-icon", "✓" } span { "Oppgaver" }
+                    }
+                }
+                if app_matches(&app_filter.read(), "Spill") {
+                    button { class: "desktop-app", onclick: move |_| launch(AppType::Games),
+                        span { class: "desktop-app-icon", "▶" } span { "Spill" }
+                    }
                 }
             }
             nav { class: "desktop-taskbar", aria_label: "Åpne vinduer",
@@ -981,6 +1146,10 @@ pub fn App() -> Element {
                                         item.minimized = false;
                                     }
                                     bring_to_front(id);
+                                    notice.set(match save_windows(&windows.read()) {
+                                        Ok(()) => format!("{} gjenopprettet.", window.app_type.title()),
+                                        Err(error) => format!("Vinduet er gjenopprettet, men kunne ikke lagres: {error}"),
+                                    });
                                 },
                                 "{window.app_type.title()}"
                             }
@@ -992,12 +1161,40 @@ pub fn App() -> Element {
                 WindowComponent {
                     key: "{window.id}",
                     window,
+                    accent: accent.read().clone(),
+                    wallpaper: wallpaper.read().clone(),
+                    font_size: font_size.read().clone(),
+                    on_settings: move |(key, value)| {
+                        let result = match key.as_str() {
+                            "accent" => {
+                                accent.set(value.clone());
+                                save_value("mats-os-accent", &value)
+                            }
+                            "wallpaper" => {
+                                wallpaper.set(value.clone());
+                                save_value("mats-os-wallpaper", &value)
+                            }
+                            "font_size" => {
+                                font_size.set(value.clone());
+                                save_value("mats-os-font-size", &value)
+                            }
+                            _ => Err("Ukjent innstilling.".to_string()),
+                        };
+                        notice.set(match result {
+                            Ok(()) => "Innstillingene er lagret.".to_string(),
+                            Err(error) => format!("Innstillingen ble brukt, men kunne ikke lagres: {error}"),
+                        });
+                    },
                     on_focus: move |id| bring_to_front(id),
                     on_minimize: move |id| {
                         if let Some(window) = windows.write().iter_mut().find(|window| window.id == id) {
                             window.minimized = true;
                         }
                         interaction.set(None);
+                        notice.set(match save_windows(&windows.read()) {
+                            Ok(()) => "Vinduet er minimert.".to_string(),
+                            Err(error) => format!("Kunne ikke lagre vinduet: {error}"),
+                        });
                     },
                     on_close_start: move |id| {
                         if let Some(window) = windows.write().iter_mut().find(|window| window.id == id) {
@@ -1007,6 +1204,10 @@ pub fn App() -> Element {
                     },
                     on_close_finish: move |id| {
                         windows.write().retain(|item| item.id != id);
+                        notice.set(match save_windows(&windows.read()) {
+                            Ok(()) => "Vinduet er lukket.".to_string(),
+                            Err(error) => format!("Vinduet er lukket, men arbeidsområdet kunne ikke lagres: {error}"),
+                        });
                     },
                     on_toggle_maximize: move |id| toggle_maximize(id),
                     on_drag_start: move |(id, mx, my)| {

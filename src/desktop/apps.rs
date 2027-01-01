@@ -15,7 +15,7 @@ where
     on_status("Sjekker API-et… Du kan fortsette å bruke skrivebordet.".to_string());
     let request = window.fetch_with_str("/api/posts");
     let mut success_status = on_status.clone();
-    let succeeded = Closure::<dyn FnMut(JsValue) -> JsValue>::new(move |value| {
+    let succeeded = Closure::<dyn FnMut(JsValue)>::new(move |value: JsValue| {
         let message = match value.dyn_into::<web_sys::Response>() {
             Ok(response) if response.ok() => {
                 format!("API tilgjengelig (HTTP {}).", response.status())
@@ -24,11 +24,9 @@ where
             Err(_) => "API-et svarte med et uventet svar.".to_string(),
         };
         success_status(message);
-        JsValue::UNDEFINED
     });
-    let failed = Closure::<dyn FnMut(JsValue) -> JsValue>::new(move |_| {
+    let failed = Closure::<dyn FnMut(JsValue)>::new(move |_| {
         on_status("API-et kunne ikke nås. Sjekk nettforbindelsen og prøv igjen.".to_string());
-        JsValue::UNDEFINED
     });
     let _ = request.then2(&succeeded, &failed);
     succeeded.forget();

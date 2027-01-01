@@ -214,6 +214,7 @@ pub(super) fn ThemeManager(
     accent: String,
     wallpaper: String,
     font_size: String,
+    glow: String,
     on_change: EventHandler<(String, String)>,
 ) -> Element {
     let accent_colors = ["#00ff66", "#62cfff", "#ff79c6", "#ffc857"];
@@ -253,6 +254,23 @@ pub(super) fn ThemeManager(
                         "{label}"
                     }
                 }
+            }
+            p { "Glow" }
+            div {
+                for (value, label) in [("0.02", "Av"), ("0.18", "Normal"), ("0.38", "Sterk")] {
+                    button {
+                        class: "desktop-action",
+                        aria_pressed: "{glow == value}",
+                        onclick: move |_| on_change.call(("glow".to_string(), value.to_string())),
+                        "{label}"
+                    }
+                }
+            }
+            p { "Oppsett" }
+            button {
+                class: "desktop-action",
+                onclick: move |_| on_change.call(("setup".to_string(), "start".to_string())),
+                "Vis førstegangsoppsett"
             }
         }
     }

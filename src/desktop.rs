@@ -7,7 +7,7 @@ mod apps;
 mod persistence;
 
 use apps::{app_for_query, app_matches, FileExplorer, GameHub, NotesApp, SystemMonitor, TasksApp, ThemeManager};
-use persistence::{load_setting, restore_windows, save_value, save_windows};
+use persistence::{load_setting, read_saved, restore_windows, save_value, save_windows};
 
 const DESKTOP_CSS: &str = r#"
     :root {
@@ -28,7 +28,7 @@ const DESKTOP_CSS: &str = r#"
     .desktop {
 
         --desktop-accent: var(--accent-color);
-        --desktop-accent-dark: #00cc55;
+        --desktop-accent-dark: var(--accent-dark, #00cc55);
         --desktop-bg: #0a0e17;
         --desktop-surface: #111827;
         --desktop-border: #263445;
@@ -44,8 +44,8 @@ const DESKTOP_CSS: &str = r#"
         color: var(--desktop-accent);
         background-color: var(--desktop-bg);
         background-image:
-            linear-gradient(rgba(0, 255, 102, 0.035) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(0, 255, 102, 0.035) 1px, transparent 1px),
+            linear-gradient(rgba(var(--accent-rgb), 0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(var(--accent-rgb), 0.035) 1px, transparent 1px),
             radial-gradient(ellipse at 50% 0%, #14251e 0%, var(--desktop-bg) 65%);
         background-size: 32px 32px, 32px 32px, auto;
         font-family: "Courier New", Courier, monospace;
@@ -61,22 +61,133 @@ const DESKTOP_CSS: &str = r#"
         padding: 0 20px;
         background: rgba(17, 24, 39, 0.96);
         border-bottom: 2px solid var(--desktop-accent);
-        box-shadow: 0 4px 18px rgba(0, 255, 102, 0.08);
+        box-shadow: 0 4px 18px rgba(var(--accent-rgb), var(--accent-glow-alpha));
         font-size: 13px;
         font-weight: bold;
         letter-spacing: 1px;
     }
     .desktop-menubar span:first-child {
-        text-shadow: 0 0 10px rgba(0, 255, 102, 0.45);
+        text-shadow: 0 0 10px rgba(var(--accent-rgb), var(--accent-glow-alpha));
     }
     .desktop-menubar span:nth-child(2) {
         color: var(--desktop-text-dim);
         font-size: 11px;
     }
+    .desktop-window-actions {
+        display: flex;
+        flex-shrink: 0;
+        gap: 5px;
+        align-items: center;
+        margin-left: 8px;
+    }
+    .desktop-window-action {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--desktop-border);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--desktop-text);
+        font: 700 15px/1 "Courier New", monospace;
+    }
+    .desktop-window-action:hover,
+    .desktop-window-action:focus-visible {
+        border-color: var(--desktop-accent);
+        color: var(--desktop-accent);
+        outline: none;
+        box-shadow: 0 0 10px rgba(var(--accent-rgb), var(--accent-glow-alpha));
+    }
     .desktop-launcher-hint {
         margin: 0 0 6px 2px;
         color: var(--desktop-text-dim);
         font-size: 10px;
+    }
+    .setup-overlay {
+        position: absolute;
+        z-index: 2147483646;
+        inset: 46px 0 50px;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: rgba(6, 11, 16, 0.82);
+        backdrop-filter: blur(14px);
+    }
+    .setup-card {
+        width: min(620px, 100%);
+        max-height: calc(100dvh - 140px);
+        overflow-y: auto;
+        padding: 28px;
+        border: 1px solid var(--desktop-accent);
+        border-radius: 10px;
+        background: var(--desktop-surface);
+        box-shadow: 0 18px 70px rgba(0, 0, 0, 0.58), 0 0 32px rgba(var(--accent-rgb), var(--accent-glow-alpha));
+    }
+    .setup-eyebrow {
+        margin: 0 0 8px;
+        color: var(--desktop-accent);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+    }
+    .setup-card h1 {
+        margin: 0 0 10px;
+        color: var(--desktop-text);
+        font-size: clamp(24px, 5vw, 38px);
+    }
+    .setup-card p {
+        color: var(--desktop-text-dim);
+    }
+    .setup-progress {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin: 18px 0 22px;
+    }
+    .setup-progress i {
+        height: 4px;
+        border-radius: 4px;
+        background: var(--desktop-border);
+    }
+    .setup-progress i.is-active {
+        background: var(--desktop-accent);
+        box-shadow: 0 0 10px rgba(var(--accent-rgb), var(--accent-glow-alpha));
+    }
+    .setup-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .setup-option {
+        min-height: 42px;
+        padding: 9px 12px;
+        border: 1px solid var(--desktop-border);
+        border-radius: 6px;
+        background: var(--desktop-surface);
+        color: var(--desktop-text);
+    }
+    .setup-option:hover,
+    .setup-option:focus-visible,
+    .setup-option.is-selected {
+        border-color: var(--desktop-accent);
+        color: var(--desktop-accent);
+        box-shadow: 0 0 12px rgba(var(--accent-rgb), var(--accent-glow-alpha));
+        outline: none;
+    }
+    .setup-color {
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        border-radius: 50%;
+    }
+    .setup-actions {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 24px;
+    }
+    .setup-actions button {
+        min-height: 40px;
     }
     .desktop-exit {
         padding: 6px 10px;
@@ -123,7 +234,7 @@ const DESKTOP_CSS: &str = r#"
         overflow: hidden;
         border: 1px solid var(--desktop-border);
         border-radius: 4px;
-        background: rgba(0, 255, 102, 0.07);
+        background: rgba(var(--accent-rgb), 0.07);
         color: var(--desktop-text);
         font: inherit;
         font-size: 11px;
@@ -133,6 +244,12 @@ const DESKTOP_CSS: &str = r#"
     .window-task-button.is-minimized {
         opacity: 0.65;
         background: transparent;
+    }
+    .window-task-button.is-active {
+        border-color: var(--desktop-accent);
+        background: rgba(var(--accent-rgb), 0.16);
+        color: var(--desktop-accent);
+        box-shadow: inset 0 -2px var(--desktop-accent), 0 0 12px rgba(var(--accent-rgb), var(--accent-glow-alpha));
     }
     .window-task-button:focus-visible {
         outline: 2px solid var(--desktop-accent);
@@ -153,8 +270,8 @@ const DESKTOP_CSS: &str = r#"
         transition: background-color 0.18s, border-color 0.18s, transform 0.18s;
     }
     .desktop-app:hover {
-        background: rgba(0, 255, 102, 0.08);
-        border-color: rgba(0, 255, 102, 0.35);
+        background: rgba(var(--accent-rgb), 0.08);
+        border-color: rgba(var(--accent-rgb), 0.35);
         color: var(--desktop-accent);
         transform: translateY(-2px);
     }
@@ -170,9 +287,9 @@ const DESKTOP_CSS: &str = r#"
         height: 46px;
         border: 1px solid var(--desktop-accent);
         border-radius: 6px;
-        background: rgba(0, 255, 102, 0.09);
+        background: rgba(var(--accent-rgb), 0.09);
         color: var(--desktop-accent);
-        box-shadow: inset 0 0 14px rgba(0, 255, 102, 0.06), 0 0 12px rgba(0, 255, 102, 0.08);
+        box-shadow: inset 0 0 14px rgba(var(--accent-rgb), 0.06), 0 0 12px rgba(var(--accent-rgb), var(--accent-glow-alpha));
         font-size: 20px;
         font-weight: bold;
     }
@@ -191,7 +308,7 @@ const DESKTOP_CSS: &str = r#"
         border-radius: 6px;
         background: var(--desktop-surface);
         color: var(--desktop-text);
-        box-shadow: 0 0 24px rgba(0, 255, 102, 0.12), 0 18px 50px rgba(0, 0, 0, 0.55);
+        box-shadow: 0 0 24px rgba(var(--accent-rgb), var(--accent-glow-alpha)), 0 18px 50px rgba(0, 0, 0, 0.55);
         z-index: 10;
         animation: desktop-window-open 0.16s ease-out both;
     }
@@ -323,7 +440,7 @@ const DESKTOP_CSS: &str = r#"
         border-bottom: 1px solid var(--desktop-border);
         color: var(--desktop-accent);
         font-size: 19px;
-        text-shadow: 0 0 10px rgba(0, 255, 102, 0.18);
+        text-shadow: 0 0 10px rgba(var(--accent-rgb), var(--accent-glow-alpha));
     }
     .window-content p {
         margin: 0 0 10px;
@@ -371,7 +488,7 @@ const DESKTOP_CSS: &str = r#"
             gap: 4px;
             padding: 6px;
             overflow-x: auto;
-            border: 1px solid rgba(0, 255, 102, 0.3);
+            border: 1px solid rgba(var(--accent-rgb), 0.3);
             border-radius: 6px;
             background: rgba(17, 24, 39, 0.94);
         }
@@ -446,11 +563,11 @@ const DESKTOP_CSS: &str = r#"
         background: #374151;
     }
     .calc-btn-op {
-        background: #00ff66;
+        background: var(--desktop-accent);
         color: #0a0e17;
     }
     .calc-btn-op:hover {
-        background: #00cc55;
+        background: var(--desktop-accent-dark);
     }
     .desktop.wallpaper-dusk {
         --desktop-bg: #17111c;
@@ -565,6 +682,24 @@ fn viewport_size() -> (f64, f64) {
         (1280.0, 720.0)
                             }
                         }
+
+fn accent_rgb(accent: &str) -> &'static str {
+    match accent {
+        "#62cfff" => "98, 207, 255",
+        "#ff79c6" => "255, 121, 198",
+        "#ffc857" => "255, 200, 87",
+        _ => "0, 255, 102",
+    }
+}
+
+fn accent_dark(accent: &str) -> &'static str {
+    match accent {
+        "#62cfff" => "#3295bc",
+        "#ff79c6" => "#b94e87",
+        "#ffc857" => "#b88727",
+        _ => "#00cc55",
+    }
+}
 
 fn eval_math(expr: &str) -> String {
     match meval::eval_str(expr) {
@@ -688,6 +823,7 @@ fn WindowComponent(
     accent: String,
     wallpaper: String,
     font_size: String,
+    glow: String,
     on_settings: EventHandler<(String, String)>,
     on_focus: EventHandler<usize>,
     on_minimize: EventHandler<usize>,
@@ -819,6 +955,7 @@ fn WindowComponent(
                             accent: accent.clone(),
                             wallpaper: wallpaper.clone(),
                             font_size: font_size.clone(),
+                            glow: glow.clone(),
                             on_change: on_settings.clone(),
                         }
                     },
@@ -864,10 +1001,12 @@ pub fn App() -> Element {
     let (accent_value, accent_error) = load_setting("mats-os-accent", "#00ff66", &["#00ff66", "#62cfff", "#ff79c6", "#ffc857"]);
     let (wallpaper_value, wallpaper_error) = load_setting("mats-os-wallpaper", "default", &["default", "dusk", "ocean", "plain"]);
     let (font_size_value, font_size_error) = load_setting("mats-os-font-size", "14px", &["12px", "14px", "16px"]);
+    let (glow_value, glow_error) = load_setting("mats-os-glow", "0.18", &["0.02", "0.18", "0.38"]);
     let initial_error = restore_error
         .or(accent_error)
         .or(wallpaper_error)
-        .or(font_size_error);
+        .or(font_size_error)
+        .or(glow_error);
     let mut windows = use_signal(|| restored_windows);
     let mut next_id = use_signal(|| next_id_value);
     let mut next_z = use_signal(|| next_z_value);
@@ -878,7 +1017,14 @@ pub fn App() -> Element {
     let mut accent = use_signal(|| accent_value);
     let mut wallpaper = use_signal(|| wallpaper_value);
     let mut font_size = use_signal(|| font_size_value);
+    let mut glow = use_signal(|| glow_value);
     let mut app_filter = use_signal(String::new);
+    let setup_complete = read_saved("mats-os-setup-complete")
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some("1");
+    let mut setup_step = use_signal(|| if setup_complete { None } else { Some(0usize) });
 
     let mut bring_to_front = move |id: usize| {
         let z = *next_z.read() + 1;
@@ -912,6 +1058,28 @@ pub fn App() -> Element {
     };
 
     let mut launch = move |app_type: AppType| {
+        let existing_id = {
+            let mut wins = windows.write();
+            if let Some(existing) = wins
+                .iter_mut()
+                .find(|window| window.app_type == app_type && !window.closing)
+            {
+                existing.minimized = false;
+                let z = *next_z.read() + 1;
+                next_z.set(z);
+                existing.z = z;
+                Some(existing.id)
+            } else {
+                None
+            }
+        };
+        if existing_id.is_some() {
+            notice.set(match save_windows(&windows.read()) {
+                Ok(()) => format!("{} er aktiv.", app_type.title()),
+                Err(error) => format!("{} er aktiv, men arbeidsområdet kunne ikke lagres: {error}", app_type.title()),
+            });
+            return;
+        }
         if windows.read().len() >= MAX_RESTORED_WINDOWS {
             notice.set(format!("Maksimalt {MAX_RESTORED_WINDOWS} vinduer. Lukk et vindu først."));
             return;
@@ -949,11 +1117,22 @@ pub fn App() -> Element {
         });
     };
 
+    let accent_color = accent.read().clone();
+    let accent_rgb_value = accent_rgb(&accent_color);
+    let accent_dark_value = accent_dark(&accent_color);
+    let accent_glow_value = glow.read().clone();
+    let active_window_id = windows
+        .read()
+        .iter()
+        .filter(|window| !window.closing && !window.minimized)
+        .max_by_key(|window| window.z)
+        .map(|window| window.id);
+
     rsx! {
         style { "{DESKTOP_CSS}" }
         div {
             class: "desktop wallpaper-{wallpaper}",
-            style: "--accent-color: {accent}; --desktop-font-size: {font_size};",
+            style: "--accent-color: {accent_color}; --accent-rgb: {accent_rgb_value}; --accent-dark: {accent_dark_value}; --accent-glow-alpha: {accent_glow_value}; --desktop-font-size: {font_size};",
             onpointermove: move |event| {
                 let Some(active) = *interaction.read() else {
                     return;
@@ -1056,10 +1235,154 @@ pub fn App() -> Element {
             },
             onpointercancel: move |_| interaction.set(None),
             onmouseleave: move |_| interaction.set(None),
+            if let Some(step) = *setup_step.read() {
+                div { class: "setup-overlay", role: "dialog", aria_modal: "true", aria_label: "Førstegangsoppsett",
+                    div { class: "setup-card",
+                        p { class: "setup-eyebrow", "MATS-OS // Førstegangsoppsett" }
+                        div { class: "setup-progress", aria_label: "Oppsett fremdrift",
+                            i { class: "is-active" }
+                            i { class: if step >= 1 { "is-active" } else { "" } }
+                            i { class: if step >= 2 { "is-active" } else { "" } }
+                            i { class: if step >= 3 { "is-active" } else { "" } }
+                        }
+                        match step {
+                            0 => rsx! {
+                                h1 { "Velkommen til MATS-OS" }
+                                p { "Sett opp skrivebordet på et øyeblikk. Du kan endre alt senere i Innstillinger." }
+                                div { class: "setup-actions",
+                                    button {
+                                        class: "desktop-action",
+                                        onclick: move |_| {
+                                            let _ = save_value("mats-os-setup-complete", "1");
+                                            setup_step.set(None);
+                                        },
+                                        "Hopp over"
+                                    }
+                                    button {
+                                        class: "desktop-action",
+                                        onclick: move |_| setup_step.set(Some(1)),
+                                        "Kom i gang"
+                                    }
+                                }
+                            },
+                            1 => rsx! {
+                                h1 { "Velg en aksentfarge" }
+                                p { "Fargen brukes på faner, vinduer, tekst og glow." }
+                                div { class: "setup-options",
+                                    for color in ["#00ff66", "#62cfff", "#ff79c6", "#ffc857"] {
+                                        button {
+                                            class: if accent.read().as_str() == color { "setup-option setup-color is-selected" } else { "setup-option setup-color" },
+                                            style: "background: {color};",
+                                            aria_label: "Velg aksentfarge {color}",
+                                            onclick: move |_| {
+                                                accent.set(color.to_string());
+                                                let _ = save_value("mats-os-accent", color);
+                                            },
+                                        }
+                                    }
+                                }
+                                div { class: "setup-actions",
+                                    button { class: "desktop-action", onclick: move |_| setup_step.set(Some(0)), "Tilbake" }
+                                    button { class: "desktop-action", onclick: move |_| setup_step.set(Some(2)), "Neste" }
+                                }
+                            },
+                            2 => rsx! {
+                                h1 { "Velg bakgrunn" }
+                                p { "Velg stil som passer arbeidsområdet ditt." }
+                                div { class: "setup-options",
+                                    for (value, label) in [("default", "Terminal"), ("dusk", "Skumring"), ("ocean", "Hav"), ("plain", "Enkel")] {
+                                        button {
+                                            class: if wallpaper.read().as_str() == value { "setup-option is-selected" } else { "setup-option" },
+                                            onclick: move |_| {
+                                                wallpaper.set(value.to_string());
+                                                let _ = save_value("mats-os-wallpaper", value);
+                                            },
+                                            "{label}"
+                                        }
+                                    }
+                                }
+                                div { class: "setup-actions",
+                                    button { class: "desktop-action", onclick: move |_| setup_step.set(Some(1)), "Tilbake" }
+                                    button { class: "desktop-action", onclick: move |_| setup_step.set(Some(3)), "Neste" }
+                                }
+                            },
+                            _ => rsx! {
+                                h1 { "Tilpass lesbarhet" }
+                                p { "Velg tekststørrelse og hvor sterkt glow-effekten skal være." }
+                                div { class: "setup-options",
+                                    for (value, label) in [("12px", "Liten tekst"), ("14px", "Normal tekst"), ("16px", "Stor tekst")] {
+                                        button {
+                                            class: if font_size.read().as_str() == value { "setup-option is-selected" } else { "setup-option" },
+                                            onclick: move |_| {
+                                                font_size.set(value.to_string());
+                                                let _ = save_value("mats-os-font-size", value);
+                                            },
+                                            "{label}"
+                                        }
+                                    }
+                                }
+                                div { class: "setup-options",
+                                    for (value, label) in [("0.02", "Glow av"), ("0.18", "Normal glow"), ("0.38", "Sterk glow")] {
+                                        button {
+                                            class: if glow.read().as_str() == value { "setup-option is-selected" } else { "setup-option" },
+                                            onclick: move |_| {
+                                                glow.set(value.to_string());
+                                                let _ = save_value("mats-os-glow", value);
+                                            },
+                                            "{label}"
+                                        }
+                                    }
+                                }
+                                div { class: "setup-actions",
+                                    button { class: "desktop-action", onclick: move |_| setup_step.set(Some(2)), "Tilbake" }
+                                    button {
+                                        class: "desktop-action",
+                                        onclick: move |_| {
+                                            let _ = save_value("mats-os-setup-complete", "1");
+                                            setup_step.set(None);
+                                        },
+                                        "Fullfør"
+                                    }
+                                }
+                            },
+                        }
+                    }
+                }
+            }
             header { class: "desktop-menubar",
                 span { "MATS-OS" }
                 span { "V2.0 // Rust" }
                 span { class: "desktop-status", role: "status", aria_live: "polite", "{notice}" }
+                div { class: "desktop-window-actions", aria_label: "Vindusfunksjoner",
+                    button {
+                        class: "desktop-window-action",
+                        aria_label: "Minimer alle vinduer",
+                        title: "Minimer alle vinduer",
+                        onclick: move |_| {
+                            for window in windows.write().iter_mut().filter(|window| !window.closing) {
+                                window.minimized = true;
+                            }
+                            notice.set(match save_windows(&windows.read()) {
+                                Ok(()) => "Alle vinduer er minimert.".to_string(),
+                                Err(error) => format!("Vinduer er minimert, men arbeidsområdet kunne ikke lagres: {error}"),
+                            });
+                        },
+                        "_"
+                    }
+                    button {
+                        class: "desktop-window-action",
+                        aria_label: "Lukk alle vinduer",
+                        title: "Lukk alle vinduer",
+                        onclick: move |_| {
+                            windows.write().clear();
+                            notice.set(match save_windows(&windows.read()) {
+                                Ok(()) => "Alle vinduer er lukket.".to_string(),
+                                Err(error) => format!("Vinduer er lukket, men arbeidsområdet kunne ikke lagres: {error}"),
+                            });
+                        },
+                        "×"
+                    }
+                }
                 a { class: "desktop-exit", href: "/", "Exit desktop" }
             }
             nav { class: "desktop-icons", aria_label: "Program",
@@ -1126,11 +1449,13 @@ pub fn App() -> Element {
                     }
                 }
             }
-            nav { class: "desktop-taskbar", aria_label: "Åpne vinduer",
+            nav { class: "desktop-taskbar", aria_label: "Åpne appfaner",
                 for window in windows.read().iter().filter(|window| !window.closing).cloned() {
                     {
                         let task_class = if window.minimized {
                             "window-task-button is-minimized"
+                        } else if active_window_id == Some(window.id) {
+                            "window-task-button is-active"
                         } else {
                             "window-task-button"
                         };
@@ -1164,6 +1489,7 @@ pub fn App() -> Element {
                     accent: accent.read().clone(),
                     wallpaper: wallpaper.read().clone(),
                     font_size: font_size.read().clone(),
+                    glow: glow.read().clone(),
                     on_settings: move |(key, value): (String, String)| {
                         let result = match key.as_str() {
                             "accent" => {
@@ -1177,6 +1503,14 @@ pub fn App() -> Element {
                             "font_size" => {
                                 font_size.set(value.clone());
                                 save_value("mats-os-font-size", &value)
+                            }
+                            "glow" => {
+                                glow.set(value.clone());
+                                save_value("mats-os-glow", &value)
+                            }
+                            "setup" => {
+                                setup_step.set(Some(0));
+                                Ok(())
                             }
                             _ => Err("Ukjent innstilling.".to_string()),
                         };

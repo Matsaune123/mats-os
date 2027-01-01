@@ -121,7 +121,7 @@ High-score usernames must be 3-20 ASCII letters, numbers, or underscores, start 
 
 The existing `index.html` remains the site entry point. **Launch MATS-OS 2.0** loads the Rust/Dioxus WebAssembly desktop from `public/pkg/mats_os.js`; its desktop styles are defined in `src/desktop.rs`. The desktop is client-side and does not provide shell or filesystem access to the server. **Exit desktop** returns to the landing page.
 
-The current desktop includes a calculator, settings, a Markdown editor, a simulated terminal, and informational System Status and File Explorer windows. System Status does not query the backend, and File Explorer is not implemented; it cannot access local-device or server files. No public `window.MatsOS` JavaScript API is currently exported.
+The desktop includes a calculator, settings, a Markdown editor, a simulated terminal, notes and tasks saved in the browser, a searchable app launcher, a game hub, a curated project-file list, and a System Status view that can check `/api/posts`. Window positions, open/minimized windows, themes, and text size are saved in browser storage. Notes and settings are local to each browser profile and are not synced to the server. The file list only links to predefined public pages; the desktop cannot access local-device files or the server filesystem. API checks are asynchronous, so the desktop remains usable while a request is pending. No public `window.MatsOS` JavaScript API is currently exported.
 
 ## Blogg
 
@@ -184,10 +184,6 @@ Rust-dokumentasjonen kan bygges med `cargo doc` og åpnes fra `target/doc/mats_o
 
 ## TODO og fremtidige forbedringer
 
-- [ ] Sett inn en gyldig Google Maps/Places API-nøkkel i miljøkonfigurasjonen.
-- [ ] Flytt Google API-nøkler fra `public/maps.html` og `public/places.html` til server-/miljøkonfigurasjon slik at nøkler ikke blir synlige i nettleseren.
-- [ ] Legg til en backend-proxy for Google Places og Weather Maps hvis API-nøklene skal brukes i produksjon.
-- [ ] Implementer funksjonell filutforsker i MATS-OS 2.0. Den må vise forhåndsbestemte filer eller backend-endepunkter, ikke lokale brukerfiler eller intern serverstruktur.
 - [ ] Hold `highscores.json` på persistent lagring i Render eller erstatt filbasert lagring med en database.
 - [ ] Legg til testing av alle API-endepunkter, inntastingsvalidering og innloggings-/økthåndtering.
 - [ ] Legg til en web-rute for Rust-dokumentasjonen hvis den skal være tilgjengelig fra den publiserte nettsiden.

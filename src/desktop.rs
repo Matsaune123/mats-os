@@ -452,15 +452,15 @@ const DESKTOP_CSS: &str = r#"
     .calc-btn-op:hover {
         background: #00cc55;
     }
-    .desktop[data-wallpaper="dusk"] {
+    .desktop.wallpaper-dusk {
         --desktop-bg: #17111c;
         background-image: radial-gradient(ellipse at 70% 20%, #35243c, #17111c 68%);
     }
-    .desktop[data-wallpaper="ocean"] {
+    .desktop.wallpaper-ocean {
         --desktop-bg: #0b1722;
         background-image: radial-gradient(ellipse at 70% 20%, #163c52, #0b1722 68%);
     }
-    .desktop[data-wallpaper="plain"] {
+    .desktop.wallpaper-plain {
         background-image: none;
     }
     .desktop-launcher {
@@ -904,6 +904,7 @@ pub fn App() -> Element {
                 window.maximized = true;
             }
         }
+        drop(wins);
         notice.set(match save_windows(&windows.read()) {
             Ok(()) => "Vinduets størrelse er lagret.".to_string(),
             Err(error) => format!("Kunne ikke lagre vinduet: {error}"),
@@ -951,8 +952,7 @@ pub fn App() -> Element {
     rsx! {
         style { "{DESKTOP_CSS}" }
         div {
-            class: "desktop",
-            data_wallpaper: "{wallpaper}",
+            class: "desktop wallpaper-{wallpaper}",
             style: "--accent-color: {accent}; --desktop-font-size: {font_size};",
             onpointermove: move |event| {
                 let Some(active) = *interaction.read() else {
@@ -1070,7 +1070,7 @@ pub fn App() -> Element {
                     value: "{app_filter}",
                     oninput: move |event| app_filter.set(event.value()),
                     onkeydown: move |event| {
-                        if event.key() == "Enter" {
+                        if event.key() == Key::Named(NamedKey::Enter) {
                             if let Some(app) = app_for_query(&app_filter.read()) {
                                 launch(app);
                             } else {
@@ -1164,7 +1164,7 @@ pub fn App() -> Element {
                     accent: accent.read().clone(),
                     wallpaper: wallpaper.read().clone(),
                     font_size: font_size.read().clone(),
-                    on_settings: move |(key, value)| {
+                    on_settings: move |(key, value): (String, String)| {
                         let result = match key.as_str() {
                             "accent" => {
                                 accent.set(value.clone());
